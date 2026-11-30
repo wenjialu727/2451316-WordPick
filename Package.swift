@@ -31,6 +31,11 @@ let package = Package(
             name: "WordPickCoreTests",
             dependencies: ["WordPickCore"],
             path: "Tests/WordPickCoreTests"
+        ),
+        .testTarget(
+            name: "WordPickVisionTests",
+            dependencies: ["WordPickVision"],
+            path: "Tests/WordPickVisionTests"
         )
     ]
 )

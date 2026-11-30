@@ -27,9 +27,16 @@ jobs:
       - name: Stage 2 - Unit tests (WordPickCore)
         run: swift test
 
-      # 阶段 3/6 — 数据集评估入口（本批为占位，C2 起评估词级 OCR）
-      - name: Stage 3 - Dataset evaluator (placeholder)
+      # 阶段 3/6 — 数据集评估（document-crop + word-ocr，产出 baseline 报告）
+      - name: Stage 3 - Dataset evaluation
         run: swift run WordPickDatasetEvaluator
+
+      - name: Stage 3b - Upload evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-report
+          path: evaluation-report.json
+          if-no-files-found: error
 
       # 阶段 4/6 — iOS App 模拟器构建（不签名）
       - name: Stage 4 - Build iOS app (simulator, no signing)

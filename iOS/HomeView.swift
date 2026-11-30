@@ -118,10 +118,14 @@ struct HomeView: View {
                     .accessibilityIdentifier("wordOverlay")
             }
 
-            Text("识别到 \(model.tokens.count) 个词")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("recognitionSummary")
+            HStack(spacing: 12) {
+                Text("识别到 \(model.tokens.count) 个词")
+                    .accessibilityIdentifier("recognitionSummary")
+                Text("词框 \(model.tokens.count) 个")
+                    .accessibilityIdentifier("overlayWordCount")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
 
             Button("重新识别") {
                 model.reset()

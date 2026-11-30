@@ -70,9 +70,30 @@ final class WordPickUITests: XCTestCase {
             return
         }
 
-        // 第二段：摘要已出现，说明管线跑完；此时只给短等待，专门验证 overlay 元素是否暴露。
+        // 第二段：摘要已出现，说明管线跑完；分别诊断「OCR 无词元」与「overlay 元素未暴露」。
+        let summaryLabel = summary.label
+        let overlayCount = app.staticTexts["overlayWordCount"]
+        XCTAssertTrue(overlayCount.waitForExistence(timeout: 5))
+        let overlayLabel = overlayCount.label
+
+        if overlayLabel.hasSuffix("0 个") {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "t04-empty-overlay"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail("OCR 未产出词元。summary=\(summaryLabel)")
+            return
+        }
+
         let firstBox = app.descendants(matching: .any).matching(identifier: "wordBox_0").firstMatch
-        XCTAssertTrue(firstBox.waitForExistence(timeout: 5))
+        guard firstBox.waitForExistence(timeout: 5) else {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "t04-wordbox-missing"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail("词框元素未暴露。summary=\(summaryLabel)，overlay=\(overlayLabel)")
+            return
+        }
 
         let secondBox = app.descendants(matching: .any).matching(identifier: "wordBox_1").firstMatch
         XCTAssertTrue(secondBox.exists)

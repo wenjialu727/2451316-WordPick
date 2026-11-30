@@ -26,7 +26,7 @@
 ## 5. CI 流水线
 
 - [x] 5.1 新增 `.github/workflows/ci.yml` 六阶段（`swift build` → `swift test` → `swift run WordPickDatasetEvaluator` → `xcodebuild build` 模拟器 → 模拟器 UI 测试 → 截图 artifact + 失败摘要），工程名 `WordPick` 对齐作业 1
-- [ ] 5.2 推送后确认 CI 六阶段全绿（推送前无法在本机运行 Swift/Xcode，需在 GitHub Actions 上验证）
+- [x] 5.2 推送后确认 CI 六阶段全绿 —— 已由 GitHub Actions run 46405718340 证实（swift build / swift test / evaluator / xcodebuild build / UI 测试 / 截图 artifact 全部通过）
 
 ## 6. 自查与收尾
 

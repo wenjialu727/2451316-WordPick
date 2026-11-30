@@ -46,6 +46,7 @@ final class WordPickUITests: XCTestCase {
     }
 
     // T04 — 以 --uitest-seed-image 注入样本图，识别完成后词框 overlay 出现。
+    // 两段式：先等结果页摘要（管线跑完），再断言词框（overlay 元素是否暴露），便于区分两类故障。
     @MainActor
     func testT04SeededImageShowsWordBoxes() {
         let bundle = Bundle(for: WordPickUITests.self)
@@ -58,8 +59,20 @@ final class WordPickUITests: XCTestCase {
         app.launchArguments = ["--uitest-seed-image", seedPath]
         app.launch()
 
+        // 第一段：识别完成才会出现摘要。冷模拟器首次加载 Vision/CoreML 可能很慢，给足 120 秒。
+        let summary = app.staticTexts["recognitionSummary"]
+        guard summary.waitForExistence(timeout: 120) else {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "t04-recognition-timeout"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail("识别未完成。UI 树：\(app.debugDescription)")
+            return
+        }
+
+        // 第二段：摘要已出现，说明管线跑完；此时只给短等待，专门验证 overlay 元素是否暴露。
         let firstBox = app.descendants(matching: .any).matching(identifier: "wordBox_0").firstMatch
-        XCTAssertTrue(firstBox.waitForExistence(timeout: uiTimeout))
+        XCTAssertTrue(firstBox.waitForExistence(timeout: 5))
 
         let secondBox = app.descendants(matching: .any).matching(identifier: "wordBox_1").firstMatch
         XCTAssertTrue(secondBox.exists)

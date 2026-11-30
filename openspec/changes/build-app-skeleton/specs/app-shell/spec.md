@@ -51,3 +51,12 @@ The WordBook tab SHALL show an empty-state message when the wordbook contains no
 
 - **WHEN** the wordbook contains N words and the user opens the "生词本" tab
 - **THEN** the displayed count equals N
+
+### Requirement: Review tab exposes a placeholder entry
+
+The Review tab SHALL display a placeholder entry for starting a review session; activating it SHALL show a placeholder indication rather than starting a real review in this batch.
+
+#### Scenario: Review tab shows the placeholder entry
+
+- **WHEN** the user opens the "复习" tab
+- **THEN** a review entry control and a placeholder indication are visible

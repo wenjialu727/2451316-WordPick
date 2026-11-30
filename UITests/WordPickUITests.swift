@@ -1,0 +1,71 @@
+import XCTest
+
+/// 应用外壳 UI 测试：三 Tab 齐全、生词本空态、拾词两个入口按钮。
+final class WordPickUITests: XCTestCase {
+
+    /// CI 模拟器负载较高，固定短等待容易误报，统一用较长超时。
+    private let uiTimeout: TimeInterval = 30
+
+    @MainActor
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launch()
+        return app
+    }
+
+    // T01 — 三个 Tab 齐全，且启动默认停在「拾词」。
+    @MainActor
+    func testT01ThreeTabsExist() {
+        let app = launch()
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: uiTimeout))
+
+        XCTAssertTrue(tabBar.buttons["拾词"].exists)
+        XCTAssertTrue(tabBar.buttons["生词本"].exists)
+        XCTAssertTrue(tabBar.buttons["复习"].exists)
+        XCTAssertTrue(tabBar.buttons["拾词"].isSelected)
+    }
+
+    // T02 — 生词本为空时显示空态。
+    @MainActor
+    func testT02WordBookEmptyStateVisible() {
+        let app = launch()
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: uiTimeout))
+
+        tabBar.buttons["生词本"].tap()
+        XCTAssertTrue(app.staticTexts["生词本为空"].waitForExistence(timeout: uiTimeout))
+    }
+
+    // T03 — 拾词 Tab 提供「拍照识别」与「相册导入」两个入口。
+    @MainActor
+    func testT03HomeShowsTwoCaptureEntries() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["captureButton"].waitForExistence(timeout: uiTimeout))
+        XCTAssertTrue(app.buttons["importButton"].exists)
+    }
+
+    // 截图采集：供 CI 导出 ui-screenshots artifact 做人工界面验收。
+    @MainActor
+    func testCaptureScreenshotsForReview() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["captureButton"].waitForExistence(timeout: uiTimeout))
+        attachScreenshot("01-home", app)
+
+        app.tabBars.buttons["生词本"].tap()
+        XCTAssertTrue(app.staticTexts["生词本为空"].waitForExistence(timeout: uiTimeout))
+        attachScreenshot("02-wordbook-empty", app)
+
+        app.tabBars.buttons["复习"].tap()
+        XCTAssertTrue(app.buttons["startReviewButton"].waitForExistence(timeout: uiTimeout))
+        attachScreenshot("03-review", app)
+    }
+
+    @MainActor
+    private func attachScreenshot(_ name: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

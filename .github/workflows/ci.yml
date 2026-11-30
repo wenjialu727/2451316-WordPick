@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Build, Unit Test, Evaluator, UI Test (macOS)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain versions
+        run: |
+          swift --version
+          xcodebuild -version
+
+      # 阶段 1/6 — Swift Package 编译（WordPickCore + WordPickVision + Evaluator）
+      - name: Stage 1 - SwiftPM build
+        run: swift build
+
+      # 阶段 2/6 — 核心单元测试
+      - name: Stage 2 - Unit tests (WordPickCore)
+        run: swift test
+
+      # 阶段 3/6 — 数据集评估入口（本批为占位，C2 起评估词级 OCR）
+      - name: Stage 3 - Dataset evaluator (placeholder)
+        run: swift run WordPickDatasetEvaluator
+
+      # 阶段 4/6 — iOS App 模拟器构建（不签名）
+      - name: Stage 4 - Build iOS app (simulator, no signing)
+        run: xcodebuild -project WordPick.xcodeproj -scheme WordPick -destination 'generic/platform=iOS Simulator' -configuration Debug build CODE_SIGNING_ALLOWED=NO
+
+      # 阶段 5/6 — 模拟器 UI 测试
+      - name: Stage 5 - UI tests (simulator)
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E '  iPhone' | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)
+          echo "Simulator UDID: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild -project WordPick.xcodeproj -scheme WordPick \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -resultBundlePath "$RUNNER_TEMP/ui.xcresult" \
+            -parallel-testing-enabled NO \
+            test CODE_SIGNING_ALLOWED=NO
+
+      # 阶段 6/6 — UI 截图 artifact + 失败摘要
+      - name: Stage 6a - Export UI screenshots
+        if: always()
+        run: |
+          XCR="$RUNNER_TEMP/ui.xcresult"
+          if [ -d "$XCR" ]; then
+            mkdir -p screenshots
+            xcrun xcresulttool export attachments --path "$XCR" --output-path screenshots 2>/dev/null || true
+            ls -la screenshots || true
+          fi
+
+      - name: Stage 6b - Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: screenshots
+          if-no-files-found: ignore
+
+      - name: Stage 6c - Summarize UI test failures
+        if: failure()
+        id: xcresult
+        run: |
+          XCR="$RUNNER_TEMP/ui.xcresult"
+          if [ ! -d "$XCR" ]; then
+            XCR=$(find "$HOME/Library/Developer/Xcode/DerivedData" -name '*.xcresult' -type d | head -1)
+          fi
+          echo "xcresult: $XCR"
+          echo "xcresult=$XCR" >> "$GITHUB_OUTPUT"
+          if [ -n "$XCR" ]; then
+            xcrun xcresulttool get test-results summary --path "$XCR" 2>/dev/null || true
+            xcrun xcresulttool get test-results tests --path "$XCR" 2>/dev/null | head -200 || true
+          fi
+
+      - name: Stage 6d - Upload UI test xcresult
+        if: failure() && steps.xcresult.outputs.xcresult != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-xcresult
+          path: ${{ steps.xcresult.outputs.xcresult }}
+          if-no-files-found: ignore

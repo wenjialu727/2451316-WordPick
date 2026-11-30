@@ -2,7 +2,7 @@
 
 ## Context
 
-参见 `proposal.md` — Why。批次 2 的骨架已通过 CI（run 46418340 全绿），但采集与识别仍是占位。本批要把 F1 的算法链路做实，并建立可量化的评估基线。约束不变：开发机为 Windows、无 Swift/Xcode，编译与测试只在 GitHub Actions（macOS runner）执行；语言数据不得编造；概率性 OCR 不用"断言确切输出"的单测，而用固定数据集 + Ground Truth 评估。
+参见 `proposal.md` — Why。批次 2 的骨架已通过 CI（run 46405718340 全绿），但采集与识别仍是占位。本批要把 F1 的算法链路做实，并建立可量化的评估基线。约束不变：开发机为 Windows、无 Swift/Xcode，编译与测试只在 GitHub Actions（macOS runner）执行；语言数据不得编造；概率性 OCR 不用"断言确切输出"的单测，而用固定数据集 + Ground Truth 评估。
 
 ## Goals / Non-Goals
 

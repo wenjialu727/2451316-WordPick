@@ -30,7 +30,7 @@ public enum WordOCR {
                 let cleaned = lineText[range].trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !cleaned.isEmpty else { continue }
 
-                let visionBox = candidate.boundingBox(for: range)?.boundingBox
+                let visionBox = (try? candidate.boundingBox(for: range))?.boundingBox
                     ?? fallbackBox(lineBox: lineBox, wordIndex: index, wordCount: ranges.count)
                 tokens.append(
                     WordToken(

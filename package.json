@@ -1,0 +1,12 @@
+{
+  "name": "wordpick",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenSpec tooling for the WordPick (拾词) iOS app.",
+  "scripts": {
+    "spec:init": "openspec init --tools trae --profile core"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "1.13.2"
+  }
+}

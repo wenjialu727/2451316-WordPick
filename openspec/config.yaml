@@ -1,0 +1,59 @@
+schema: spec-driven
+
+# Project context — shown to AI when creating artifacts.
+context: |
+  Product: WordPick (拾词) — an iOS app for college students preparing for
+  IELTS / CET-4 / CET-6. It captures or imports English article pages, runs
+  word-level OCR, highlights new words, offers AI explanations, and reviews
+  them in a wordbook with spaced repetition.
+
+  Tech stack: Swift 6, iOS 17+, SwiftUI, MVVM with @MainActor + ObservableObject.
+  Three-layer structure: WordPickCore (Swift package, domain models +
+  repositories + schedulers), WordPickVision (Vision OCR pipeline), and the iOS
+  app target + UITests + WordPickDatasetEvaluator. The app target and
+  Package.swift share a single Sources/WordPickCore (no duplication).
+
+  Environment: development happens on Windows without a Swift toolchain. Never
+  run swift build / swift test / xcodebuild locally; those run on GitHub Actions
+  (macOS runner). Locally only npm / npx / openspec / git are used.
+
+  Artifact language: OpenSpec artifacts (proposal / tasks / design / specs) are
+  written in Chinese prose, but each spec MUST use an English title and express
+  requirements with the keywords SHALL / MUST (and their negations) per RFC 2119
+  style.
+
+  Verification: deterministic functionality (models, repositories, schedulers,
+  UI presence) MUST pass unit / UI tests. Probabilistic functionality (word-level
+  OCR accuracy, bounding-box recall) MUST NOT be asserted with exact-output unit
+  tests; it is evaluated by WordPickDatasetEvaluator against a fixed sample
+  dataset with human-labeled Ground Truth.
+
+  Data integrity: language data (word meanings, example sentences, frequency
+  band labels) MUST NOT be fabricated. Use trusted dictionaries or the fixed
+  sample dataset; when unknown, mark explicitly as unknown / leave empty.
+
+  Conventions: conventional commits (English), one commit per batch, precise
+  `git add` (never `git add -A`); never commit scripts/trae/. See AGENTS.md and
+  PROJECT_RULES.md for full rules.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

@@ -45,6 +45,26 @@ final class WordPickUITests: XCTestCase {
         XCTAssertTrue(app.buttons["importButton"].exists)
     }
 
+    // T04 — 以 --uitest-seed-image 注入样本图，识别完成后词框 overlay 出现。
+    @MainActor
+    func testT04SeededImageShowsWordBoxes() {
+        let bundle = Bundle(for: WordPickUITests.self)
+        guard let seedPath = bundle.path(forResource: "page-01", ofType: "png") else {
+            XCTFail("sample image page-01.png missing from UITests bundle")
+            return
+        }
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-seed-image", seedPath]
+        app.launch()
+
+        let firstBox = app.descendants(matching: .any).matching(identifier: "wordBox_0").firstMatch
+        XCTAssertTrue(firstBox.waitForExistence(timeout: uiTimeout))
+
+        let secondBox = app.descendants(matching: .any).matching(identifier: "wordBox_1").firstMatch
+        XCTAssertTrue(secondBox.exists)
+    }
+
     // 截图采集：供 CI 导出 ui-screenshots artifact 做人工界面验收。
     @MainActor
     func testCaptureScreenshotsForReview() {

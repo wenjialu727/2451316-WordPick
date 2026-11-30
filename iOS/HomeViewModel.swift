@@ -1,22 +1,164 @@
 import Combine
+import CoreGraphics
 import Foundation
+import ImageIO
+import UIKit
 
-/// 拾词 Tab 的状态：本批只有两个占位入口，触发后给出一句占位提示。
+/// 拾词 Tab 的状态机：idle → capturing → cropping → recognizing → done / failed。
+/// 业务逻辑（相机可用性、管线编排、图片解码）全部留在 ViewModel，View 只做渲染。
 @MainActor
 final class HomeViewModel: ObservableObject {
-    @Published private(set) var placeholderMessage: String?
+    enum State: Equatable {
+        case idle
+        case capturing
+        case cropping
+        case recognizing
+        case done
+        case failed(String)
+    }
+
+    @Published private(set) var state: State = .idle
+    @Published private(set) var croppedImage: CGImage?
+    @Published private(set) var tokens: [WordToken] = []
+    @Published private(set) var notice: String?
+    @Published var isShowingCamera = false
 
     private let repository: any WordBookRepository
+    private let seedImagePath: String?
+    private var lastSourceImage: CGImage?
+    private var didHandleSeed = false
 
-    init(repository: any WordBookRepository) {
+    init(repository: any WordBookRepository, seedImagePath: String? = nil) {
         self.repository = repository
+        self.seedImagePath = seedImagePath
+    }
+
+    var isBusy: Bool {
+        state == .cropping || state == .recognizing
+    }
+
+    // MARK: - 入口
+
+    /// 调试注入：带 `--uitest-seed-image <路径>` 启动时直接进入识别流程。
+    func onAppear() {
+        guard !didHandleSeed, let path = seedImagePath else { return }
+        didHandleSeed = true
+        guard let image = Self.loadCGImage(at: URL(fileURLWithPath: path)) else {
+            state = .failed("无法载入样本图")
+            return
+        }
+        recognize(image)
     }
 
     func capturePhotoTapped() {
-        placeholderMessage = "拍照识别将在 C2 批次接入"
+        guard !isBusy else { return }
+
+        if CameraSupport.isSimulator || !CameraSupport.hasCameraDevice {
+            notice = "当前环境没有可用相机（模拟器），请使用相册导入或样本图"
+            return
+        }
+
+        switch CameraSupport.authorizationStatus {
+        case .authorized:
+            state = .capturing
+            isShowingCamera = true
+        case .notDetermined:
+            Task {
+                let granted = await CameraSupport.requestAccess()
+                if granted {
+                    state = .capturing
+                    isShowingCamera = true
+                } else {
+                    notice = "相机权限被拒绝，请到系统设置开启，或改用相册导入"
+                }
+            }
+        default:
+            notice = "相机权限被拒绝，请到系统设置开启，或改用相册导入"
+        }
     }
 
-    func importFromLibraryTapped() {
-        placeholderMessage = "相册导入将在 C2 批次接入"
+    func cancelCamera() {
+        isShowingCamera = false
+        state = .idle
+    }
+
+    func handleCapturedImageData(_ data: Data) {
+        isShowingCamera = false
+        guard let image = ImageNormalizer.uprightCGImage(from: data) else {
+            state = .failed("无法读取照片")
+            return
+        }
+        recognize(image)
+    }
+
+    func handlePickedImageData(_ data: Data) {
+        guard let image = ImageNormalizer.uprightCGImage(from: data) else {
+            state = .failed("无法读取所选图片")
+            return
+        }
+        recognize(image)
+    }
+
+    func reportLibraryFailure() {
+        state = .failed("无法读取所选图片")
+    }
+
+    func reportCameraFailure(_ message: String) {
+        isShowingCamera = false
+        notice = message
+        state = .idle
+    }
+
+    func dismissNotice() {
+        notice = nil
+    }
+
+    func retry() {
+        guard let image = lastSourceImage else {
+            reset()
+            return
+        }
+        recognize(image)
+    }
+
+    func reset() {
+        state = .idle
+        croppedImage = nil
+        tokens = []
+        lastSourceImage = nil
+    }
+
+    // MARK: - 管线
+
+    private func recognize(_ image: CGImage) {
+        lastSourceImage = image
+        notice = nil
+        state = .cropping
+
+        Task {
+            let crop = await Task.detached(priority: .userInitiated) {
+                DocumentCropper.rectify(image)
+            }.value
+
+            croppedImage = crop.image
+            state = .recognizing
+
+            do {
+                let recognized = try await Task.detached(priority: .userInitiated) {
+                    try WordOCR.recognizeWords(in: crop.image)
+                }.value
+                tokens = recognized
+                state = .done
+            } catch {
+                state = .failed("识别失败，请重试")
+            }
+        }
+    }
+
+    // MARK: - 图片解码
+
+    private static func loadCGImage(at url: URL) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 }

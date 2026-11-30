@@ -1,51 +1,151 @@
+import PhotosUI
 import SwiftUI
 
-/// 拾词 Tab：两个采集入口占位（拍照识别 / 相册导入）。
+/// 拾词 Tab：两个采集入口 + 识别进度 + 词框 overlay 结果。
 struct HomeView: View {
     @ObservedObject var model: HomeViewModel
+    @State private var isShowingLibrary = false
+    @State private var pickerItem: PhotosPickerItem?
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                ContentUnavailableView {
-                    Label("拍下英语文章", systemImage: "text.viewfinder")
-                } description: {
-                    Text("拍照或从相册导入文章页，识别后以词为单位标出生词")
+            content
+                .navigationTitle("拾词")
+        }
+        .photosPicker(isPresented: $isShowingLibrary, selection: $pickerItem, matching: .images)
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    model.handlePickedImageData(data)
+                } else {
+                    model.reportLibraryFailure()
                 }
-
-                VStack(spacing: 12) {
-                    Button {
-                        model.capturePhotoTapped()
-                    } label: {
-                        Label("拍照识别", systemImage: "camera")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .accessibilityIdentifier("captureButton")
-
-                    Button {
-                        model.importFromLibraryTapped()
-                    } label: {
-                        Label("相册导入", systemImage: "photo.on.rectangle")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .accessibilityIdentifier("importButton")
-                }
-                .padding(.horizontal)
-
-                if let message = model.placeholderMessage {
-                    Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("homePlaceholderMessage")
-                }
-
-                Spacer()
+                pickerItem = nil
             }
-            .navigationTitle("拾词")
+        }
+        .fullScreenCover(isPresented: $model.isShowingCamera) {
+            CameraCaptureView(
+                onCapture: { data in model.handleCapturedImageData(data) },
+                onCancel: { model.cancelCamera() },
+                onFailure: { message in model.reportCameraFailure(message) }
+            )
+            .ignoresSafeArea()
+        }
+        .alert("相机不可用", isPresented: noticeBinding) {
+            Button("好", role: .cancel) { model.dismissNotice() }
+        } message: {
+            Text(model.notice ?? "")
+        }
+        .onAppear { model.onAppear() }
+    }
+
+    private var noticeBinding: Binding<Bool> {
+        Binding(
+            get: { model.notice != nil },
+            set: { if !$0 { model.dismissNotice() } }
+        )
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.state {
+        case .idle, .capturing:
+            idleContent
+        case .cropping:
+            progressContent(title: "正在矫正页面…")
+        case .recognizing:
+            progressContent(title: "正在识别文字…")
+        case .done:
+            resultContent
+        case .failed(let message):
+            failureContent(message: message)
+        }
+    }
+
+    private var idleContent: some View {
+        VStack(spacing: 20) {
+            ContentUnavailableView {
+                Label("拍下英语文章", systemImage: "text.viewfinder")
+            } description: {
+                Text("拍照或从相册导入文章页，识别后以词为单位展示")
+            }
+
+            VStack(spacing: 12) {
+                Button {
+                    model.capturePhotoTapped()
+                } label: {
+                    Label("拍照识别", systemImage: "camera")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("captureButton")
+
+                Button {
+                    isShowingLibrary = true
+                } label: {
+                    Label("相册导入", systemImage: "photo.on.rectangle")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("importButton")
+            }
+            .padding(.horizontal)
+
+            Spacer()
+        }
+    }
+
+    private func progressContent(title: String) -> some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .controlSize(.large)
+            Text(title)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("recognitionStatus")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var resultContent: some View {
+        VStack(spacing: 12) {
+            if let image = model.croppedImage {
+                WordOverlayView(image: image, tokens: model.tokens)
+                    .frame(maxHeight: 420)
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("wordOverlay")
+            }
+
+            Text("识别到 \(model.tokens.count) 个词")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("recognitionSummary")
+
+            Button("重新识别") {
+                model.reset()
+            }
+            .accessibilityIdentifier("retakeButton")
+        }
+    }
+
+    private func failureContent(message: String) -> some View {
+        ContentUnavailableView {
+            Label("识别失败", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(message)
+        } actions: {
+            Button("重试") {
+                model.retry()
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("retryButton")
+
+            Button("返回") {
+                model.reset()
+            }
+            .accessibilityIdentifier("backToIdleButton")
         }
     }
 }

@@ -52,4 +52,46 @@ final class CoordinateConversionTests: XCTestCase {
         )
         XCTAssertEqual(pixel, .zero)
     }
+
+    func testAspectFitLetterboxesPortraitImage() {
+        // 1000x2000 竖图放进 400x400 显示区：缩放到 200x400，水平居中。
+        let fitted = CoordinateConversion.aspectFitRect(
+            imageSize: CGSize(width: 1000, height: 2000),
+            in: CGSize(width: 400, height: 400)
+        )
+        XCTAssertEqual(fitted.minX, 100, accuracy: 1e-9)
+        XCTAssertEqual(fitted.minY, 0, accuracy: 1e-9)
+        XCTAssertEqual(fitted.width, 200, accuracy: 1e-9)
+        XCTAssertEqual(fitted.height, 400, accuracy: 1e-9)
+    }
+
+    func testAspectFitZeroDisplayReturnsZeroRect() {
+        let fitted = CoordinateConversion.aspectFitRect(
+            imageSize: CGSize(width: 100, height: 200),
+            in: .zero
+        )
+        XCTAssertEqual(fitted, .zero)
+    }
+
+    func testMapNormalizedBoxToFittedArea() {
+        // 全图框应映射为 aspect-fit 后的整块显示区域。
+        let mapped = CoordinateConversion.mapNormalizedBox(
+            CGRect(x: 0, y: 0, width: 1, height: 1),
+            imageSize: CGSize(width: 1000, height: 2000),
+            displaySize: CGSize(width: 400, height: 400)
+        )
+        XCTAssertEqual(mapped, CGRect(x: 100, y: 0, width: 200, height: 400))
+    }
+
+    func testMapNormalizedBoxScalesOffsetBox() {
+        let mapped = CoordinateConversion.mapNormalizedBox(
+            CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.25),
+            imageSize: CGSize(width: 1000, height: 2000),
+            displaySize: CGSize(width: 400, height: 400)
+        )
+        XCTAssertEqual(mapped.minX, 150, accuracy: 1e-9)
+        XCTAssertEqual(mapped.minY, 200, accuracy: 1e-9)
+        XCTAssertEqual(mapped.width, 100, accuracy: 1e-9)
+        XCTAssertEqual(mapped.height, 100, accuracy: 1e-9)
+    }
 }

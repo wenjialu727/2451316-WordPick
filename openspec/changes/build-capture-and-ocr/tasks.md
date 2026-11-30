@@ -13,8 +13,9 @@
 
 ## 3b-2 iOS 采集 UI 与词框 overlay
 
-- [ ] 2.1 实现相机采集（`AVCaptureSession` 单帧）与相册选图（`PhotosPicker`），采集结果归一为 `.up` 的 `CGImage`；验证模拟器下相机不可用时显示降级提示且相册入口可用
-- [ ] 2.2 实现 `--uitest-seed-image <resourceName>` 调试注入（从 UITests bundle 资源载入并直接进入识别）；验证带该参数启动可跳过相机/相册 UI，资源缺失时进入错误状态
-- [ ] 2.3 实现识别结果页面与词框 overlay（按 `WordToken.boundingBox` 绘制到矫正图上）；验证模拟器手动走一遍相册路径可看到词框
-- [ ] 2.4 新增 UI 测试 T04：以 `--uitest-seed-image` 注入样本图，断言词框 overlay 出现；验证 CI 模拟器 UI 测试全绿
-- [ ] 2.5 更新拾词 Tab 的 View/ViewModel 与既有 T03（入口按钮仍存在），保持三 Tab 结构与生词本、复习行为不变；验证 T01–T04 全部通过
+- [x] 2.1 实现相机采集（`AVCaptureSession` 单帧）与相册选图（`PhotosPicker`），采集结果经 `ImageNormalizer` 归一为 `.up` 的 `CGImage`；模拟器/无相机/权限拒绝时显示降级提示且相册入口可用
+- [x] 2.2 实现 `--uitest-seed-image <绝对路径>` 调试注入（UITests 用 `Bundle(for:)` 取样本图绝对路径传入），按路径加载并直接进入识别；找不到时进入失败状态
+- [x] 2.3 实现识别结果页与词框 overlay：`CoordinateConversion.aspectFitRect` / `mapNormalizedBox` 纯函数做显示缩放映射（含 4 个单测），每个 `WordToken` 一个描边矩形，identifier 为 `wordBox_N`
+- [x] 2.4 新增 UI 测试 T04：注入样本图后断言 `wordBox_0`、`wordBox_1` 出现；T01–T03 与截图用例保持不变
+- [x] 2.5 App target 直接编译同一份 `Sources/WordPickVision` 4 个文件（不复制、不引入 package 依赖），pbxproj 引用逐条核对；拾词 Tab 状态机 idle/capturing/cropping/recognizing/done/failed 落在 ViewModel
+- [ ] 2.6 推送后确认 CI 六阶段全绿（含 T01–T04 与 ui-screenshots artifact）

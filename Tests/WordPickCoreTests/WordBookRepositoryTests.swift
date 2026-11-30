@@ -62,6 +62,8 @@ final class WordBookRepositoryTests: XCTestCase {
             XCTFail("Expected duplicateEntry error")
         } catch let error as WordBookRepositoryError {
             XCTAssertEqual(error, .duplicateEntry(entry.id))
+        } catch {
+            XCTFail("unexpected error: \(error)")
         }
     }
 
@@ -74,6 +76,8 @@ final class WordBookRepositoryTests: XCTestCase {
             XCTFail("Expected entryNotFound error")
         } catch let error as WordBookRepositoryError {
             XCTAssertEqual(error, .entryNotFound(missing.id))
+        } catch {
+            XCTFail("unexpected error: \(error)")
         }
     }
 

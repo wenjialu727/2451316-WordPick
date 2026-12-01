@@ -33,6 +33,12 @@ final class WordBookViewModel: ObservableObject {
     func speak(_ entry: WordEntry) {
         speech.speak(entry.lemma)
     }
+
+    /// 删除单条；仓库不存在该标识符时忽略错误并刷新，界面不会卡在旧状态。
+    func delete(_ entry: WordEntry) async {
+        try? await repository.delete(id: entry.id)
+        await load()
+    }
 }
 
 extension WordBand {

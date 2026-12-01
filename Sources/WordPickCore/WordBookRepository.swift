@@ -16,4 +16,6 @@ public protocol WordBookRepository: Sendable {
     func add(_ entry: WordEntry) async throws
     /// 更新已有词条；标识符不存在时抛出 `entryNotFound`。
     func update(_ entry: WordEntry) async throws
+    /// 删除已有词条；标识符不存在时抛出 `entryNotFound`。
+    func delete(id: UUID) async throws
 }

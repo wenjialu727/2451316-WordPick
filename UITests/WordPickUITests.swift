@@ -211,6 +211,128 @@ final class WordPickUITests: XCTestCase {
         add(attachment)
     }
 
+    // T07 — 生词本列表：预置 3 个词后断言三行与 band 徽标，点发音不阻塞。
+    // 不断言音频输出，也不依赖网络。
+    @MainActor
+    func testT07SeededWordBookListsWords() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-seed-wordbook"]
+        app.launch()
+
+        let wordBookTab = app.tabBars.buttons["生词本"]
+        guard wordBookTab.waitForExistence(timeout: 60) else {
+            attachScreenshot(named: "t07-tabbar-missing", of: app)
+            XCTFail("Tab 栏未出现。UI 树：\(app.debugDescription)")
+            return
+        }
+        wordBookTab.tap()
+
+        let firstRow = app.staticTexts["wordRow_abandon"]
+        guard firstRow.waitForExistence(timeout: 30) else {
+            attachScreenshot(named: "t07-wordbook-empty", of: app)
+            XCTFail("生词本列表未出现预置词。UI 树：\(app.debugDescription)")
+            return
+        }
+
+        XCTAssertTrue(app.staticTexts["wordRow_inconsequence"].exists)
+        XCTAssertTrue(app.staticTexts["wordRow_nite"].exists)
+        XCTAssertTrue(app.staticTexts["bandBadge_abandon"].exists)
+
+        // 点发音只验证流程不阻塞，不断言声音。
+        let speakButton = app.buttons["speakButton_abandon"]
+        if speakButton.exists {
+            speakButton.tap()
+        }
+        XCTAssertTrue(firstRow.exists)
+
+        attachScreenshot(named: "t07-wordbook", of: app)
+    }
+
+    // T08 — 复习流程：开始复习 → 正面 → 翻面 → 自评模糊 → 断言推进到下一张。
+    // 不断言调度间隔数值与音频。
+    @MainActor
+    func testT08ReviewSessionAdvances() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-seed-wordbook"]
+        app.launch()
+
+        // 先在生词本 Tab 确认预置数据已落库，避免复习页读到空仓库的竞态。
+        let wordBookTab = app.tabBars.buttons["生词本"]
+        guard wordBookTab.waitForExistence(timeout: 60) else {
+            attachScreenshot(named: "t08-tabbar-missing", of: app)
+            XCTFail("Tab 栏未出现。UI 树：\(app.debugDescription)")
+            return
+        }
+        wordBookTab.tap()
+        guard app.staticTexts["wordRow_abandon"].waitForExistence(timeout: 30) else {
+            attachScreenshot(named: "t08-seed-missing", of: app)
+            XCTFail("预置词未加载。UI 树：\(app.debugDescription)")
+            return
+        }
+
+        app.tabBars.buttons["复习"].tap()
+
+        let startButton = app.buttons["startReviewButton"]
+        guard startButton.waitForExistence(timeout: 30) else {
+            attachScreenshot(named: "t08-start-missing", of: app)
+            XCTFail("开始复习按钮未出现。UI 树：\(app.debugDescription)")
+            return
+        }
+        XCTAssertTrue(startButton.isEnabled, "预置词应已到期，开始复习应可用")
+        startButton.tap()
+
+        let front = app.staticTexts["reviewCardFront"]
+        guard front.waitForExistence(timeout: 20) else {
+            attachScreenshot(named: "t08-front-missing", of: app)
+            XCTFail("复习卡片正面未出现。UI 树：\(app.debugDescription)")
+            return
+        }
+        let firstLemma = front.label
+
+        let revealButton = app.buttons["revealButton"]
+        guard revealButton.waitForExistence(timeout: 10) else {
+            attachScreenshot(named: "t08-reveal-missing", of: app)
+            XCTFail("翻面按钮未出现。UI 树：\(app.debugDescription)")
+            return
+        }
+        revealButton.tap()
+
+        guard app.staticTexts["reviewCardBack"].waitForExistence(timeout: 10) else {
+            attachScreenshot(named: "t08-back-missing", of: app)
+            XCTFail("翻面后未显示释义面。UI 树：\(app.debugDescription)")
+            return
+        }
+
+        let fuzzyButton = app.buttons["rateFuzzyButton"]
+        guard fuzzyButton.waitForExistence(timeout: 10) else {
+            attachScreenshot(named: "t08-rate-missing", of: app)
+            XCTFail("自评按钮未出现。UI 树：\(app.debugDescription)")
+            return
+        }
+        fuzzyButton.tap()
+
+        // 推进判定：正面换成下一个词，或队列结束显示统计。
+        let advanced = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND label != %@", firstLemma),
+            object: app.staticTexts["reviewCardFront"]
+        )
+        let summary = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true"),
+            object: app.staticTexts["reviewSummary"]
+        )
+        let result = XCTWaiter().wait(for: [advanced, summary], timeout: 15, enforceOrder: false)
+        XCTAssertEqual(result, .completed, "自评后未推进到下一张卡片。UI 树：\(app.debugDescription)")
+
+        attachScreenshot(named: "t08-review-session", of: app)
+    }
+
+    private func attachScreenshot(named name: String, of app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     // 截图采集：供 CI 导出 ui-screenshots artifact 做人工界面验收。
     @MainActor
     func testCaptureScreenshotsForReview() {

@@ -80,6 +80,14 @@ struct WordBookView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("speakButton_\(entry.lemma)")
+
+            Button(role: .destructive) {
+                Task { await model.delete(entry) }
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("deleteButton_\(entry.lemma)")
         }
         .padding(.vertical, 2)
     }

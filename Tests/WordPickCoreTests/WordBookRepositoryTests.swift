@@ -99,11 +99,51 @@ final class WordBookRepositoryTests: XCTestCase {
         XCTAssertTrue(all.isEmpty)
     }
 
-    func testSeededRepositoryContainsSeedEntries() async {
-        let first = makeEntry(lemma: "first")
+    func testSeededRepositoryContainsSeedEntries() async {        let first = makeEntry(lemma: "first")
         let second = makeEntry(lemma: "second")
         let repository = InMemoryWordBookRepository(seed: [first, second])
         let all = await repository.allEntries()
         XCTAssertEqual(all.map(\.id), [first.id, second.id])
+    }
+
+    func testDeleteRemovesEntry() async throws {
+        let repository = InMemoryWordBookRepository()
+        let kept = makeEntry(lemma: "kept")
+        let removed = makeEntry(lemma: "removed")
+        try await repository.add(kept)
+        try await repository.add(removed)
+
+        try await repository.delete(id: removed.id)
+
+        let fetched = await repository.entry(id: removed.id)
+        XCTAssertNil(fetched)
+        let all = await repository.allEntries()
+        XCTAssertEqual(all.map(\.id), [kept.id])
+    }
+
+    func testDeleteUnknownEntryThrows() async {
+        let repository = InMemoryWordBookRepository()
+        let missing = makeEntry()
+
+        do {
+            try await repository.delete(id: missing.id)
+            XCTFail("Expected entryNotFound error")
+        } catch let error as WordBookRepositoryError {
+            XCTAssertEqual(error, .entryNotFound(missing.id))
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+    }
+
+    func testAllEntriesNoLongerContainsDeletedEntry() async throws {
+        let repository = InMemoryWordBookRepository(seed: [makeEntry(lemma: "alpha"), makeEntry(lemma: "beta")])
+        let seed = await repository.allEntries()
+        let target = try XCTUnwrap(seed.first)
+
+        try await repository.delete(id: target.id)
+
+        let remaining = await repository.allEntries()
+        XCTAssertEqual(remaining.count, 1)
+        XCTAssertFalse(remaining.contains { $0.id == target.id })
     }
 }

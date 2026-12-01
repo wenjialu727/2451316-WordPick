@@ -38,4 +38,12 @@ public actor InMemoryWordBookRepository: WordBookRepository {
         }
         storage[entry.id] = entry
     }
+
+    public func delete(id: UUID) async throws {
+        guard storage[id] != nil else {
+            throw WordBookRepositoryError.entryNotFound(id)
+        }
+        storage[id] = nil
+        order.removeAll { $0 == id }
+    }
 }

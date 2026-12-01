@@ -443,7 +443,7 @@ final class WordPickUITests: XCTestCase {
         }
         knownButton.tap()
 
-        // 推进或结束：多词时换下一张正面，单词时直接出统计
+        // 推进或结束：多词时换下一张正面，单词时直接出统计；任一发生即成功。
         let advanced = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == true AND label != %@", firstLemma),
             object: app.staticTexts["reviewCardFront"]
@@ -452,8 +452,14 @@ final class WordPickUITests: XCTestCase {
             predicate: NSPredicate(format: "exists == true"),
             object: app.staticTexts["reviewSummary"]
         )
-        let result = XCTWaiter().wait(for: [advanced, summaryExpectation], timeout: 15)
-        XCTAssertEqual(result, .completed, "自评后未推进到下一张卡片。UI 树：\(app.debugDescription)")
+        let summaryResult = XCTWaiter().wait(for: [summaryExpectation], timeout: 6)
+        let advancedResult = summaryResult == .completed
+            ? .completed
+            : XCTWaiter().wait(for: [advanced], timeout: 9)
+        XCTAssertTrue(
+            summaryResult == .completed || advancedResult == .completed,
+            "自评后未推进到下一张卡片。UI 树：\(app.debugDescription)"
+        )
 
         attachScreenshot(named: "t09-full-demo", of: app)
     }

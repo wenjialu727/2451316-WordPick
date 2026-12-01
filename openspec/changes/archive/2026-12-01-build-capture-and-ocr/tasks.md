@@ -18,4 +18,4 @@
 - [x] 2.3 实现识别结果页与词框 overlay：`CoordinateConversion.aspectFitRect` / `mapNormalizedBox` 纯函数做显示缩放映射（含 4 个单测），每个 `WordToken` 一个描边矩形，identifier 为 `wordBox_N`
 - [x] 2.4 新增 UI 测试 T04：注入样本图后断言 `wordBox_0`、`wordBox_1` 出现；T01–T03 与截图用例保持不变
 - [x] 2.5 App target 直接编译同一份 `Sources/WordPickVision` 4 个文件（不复制、不引入 package 依赖），pbxproj 引用逐条核对；拾词 Tab 状态机 idle/capturing/cropping/recognizing/done/failed 落在 ViewModel
-- [ ] 2.6 推送后确认 CI 六阶段全绿（含 T01–T04 与 ui-screenshots artifact）
+- [x] 2.6 推送后确认 CI 六阶段全绿（含 T01–T04 与 ui-screenshots artifact）；证据：CI run 46547397577（2026-12-01）六阶段全绿，T04 passed（17.65s），`wordBox_0` / `wordBox_1` 断言通过，ui-screenshots artifact 正常

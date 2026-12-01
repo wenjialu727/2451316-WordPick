@@ -69,7 +69,10 @@ final class ReviewSessionTests: XCTestCase {
     }
 
     func testKnownRatingAdvancesScheduleAndState() {
-        var session = ReviewSession(entries: entries(["alpha"]))
+        // 真实链路：WordBookIntake 产出 .new（步数 0），首次「认识」后进入 1 天间隔。
+        var session = ReviewSession(entries: [
+            WordEntry(lemma: "alpha", surfaceForm: "alpha", addedAt: base, reviewState: .new, nextReviewAt: base)
+        ])
         session.reveal()
 
         let advance = session.rate(.known, now: base)

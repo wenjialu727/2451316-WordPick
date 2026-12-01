@@ -311,16 +311,12 @@ final class WordPickUITests: XCTestCase {
         }
         fuzzyButton.tap()
 
-        // 推进判定：正面换成下一个词，或队列结束显示统计。
+        // 推进判定：三词队列评一次后，正面必然换成下一个词。
         let advanced = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == true AND label != %@", firstLemma),
             object: app.staticTexts["reviewCardFront"]
         )
-        let summary = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == true"),
-            object: app.staticTexts["reviewSummary"]
-        )
-        let result = XCTWaiter().wait(for: [advanced, summary], timeout: 15, enforceOrder: false)
+        let result = XCTWaiter().wait(for: [advanced], timeout: 15)
         XCTAssertEqual(result, .completed, "自评后未推进到下一张卡片。UI 树：\(app.debugDescription)")
 
         attachScreenshot(named: "t08-review-session", of: app)

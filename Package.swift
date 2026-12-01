@@ -16,7 +16,7 @@ let package = Package(
         .target(
             name: "WordPickCore",
             path: "Sources/WordPickCore",
-            resources: [.process("Resources/Vocab")]
+            resources: [.process("Resources")]
         ),
         .target(
             name: "WordPickVision",

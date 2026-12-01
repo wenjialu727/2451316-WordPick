@@ -13,8 +13,7 @@ final class DictionaryServiceTests: XCTestCase {
     private func fixtureService(named name: String = "dictionary-fixture") throws -> DictionaryService {
         let url = try XCTUnwrap(Bundle.module.url(
             forResource: name,
-            withExtension: "json",
-            subdirectory: "Fixtures"
+            withExtension: "json"
         ))
         let stored = try JSONDecoder().decode([String: FixtureEntry].self, from: Data(contentsOf: url))
         return DictionaryService(entries: stored.map { key, value in

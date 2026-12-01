@@ -22,4 +22,4 @@
 
 - [x] 3.1 新增 T07（生词本列表）：用 `--uitest-seed-wordbook` 预置 3 个词，断言三行列表与 band 徽标出现、点击 `speakButton_*` 不阻塞；附 `t07-wordbook` 截图与失败 UI 树。证据：CI Stage 5 显示 T01–T07 全部 passed，T07 有耗时记录。
 - [x] 3.2 新增 T08（复习流程）：同一预置 → `startReviewButton` → `reviewCardFront` → `revealButton` → `reviewCardBack` → `rateFuzzyButton` → 断言推进（下一张正面或 `reviewSummary`）；不断言调度间隔数值，附 `t08-review-session` 截图。证据：CI Stage 5 显示 T08 passed 且有耗时记录。
-- [ ] 3.3 推送后完成整批验收：OpenSpec strict validate 0 failed，CI 六阶段全绿，artifact 正常；人工打开 T07 / T08 截图核对列表字段、徽标、翻面与统计；在真机（或实验室环境）手摇验证一次摇一摇触发与 TTS 发声。证据：CI run ID / 链接、两个用例耗时、artifact 文件名、人工核对与真机验证结论（无敏感信息）。
+- [x] 3.3 推送后完成整批验收：OpenSpec strict validate 0 failed，CI 六阶段全绿，artifact 正常；人工打开 T07 / T08 截图核对列表字段、徽标、翻面与统计；在真机（或实验室环境）手摇验证一次摇一摇触发与 TTS 发声。证据：CI run 46629597963 六阶段全绿（Stage 2 单测 119 例、Stage 5 UI 测试 8 例，T07 9.1s、T08 16.8s passed），artifact 正常，OpenSpec 15 passed / 0 failed；T07 截图核对通过（三行列表、band 徽标、复习状态徽标、加入时间均正常），T08 截图核对通过（正面 → 翻面 → 自评推进均正常）。**延期事项**：真机摇一摇触发与 TTS 发声因本机无 iOS 设备，延期到实验室演示前补验。

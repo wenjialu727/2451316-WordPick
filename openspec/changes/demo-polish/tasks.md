@@ -1,0 +1,23 @@
+# Tasks
+
+## 6a 讲解缓存落盘
+
+- [ ] 1.1 实现 `DiskExplanationCache`（实现既有 `ExplanationCache` 协议）：单文件 JSON、`version` 字段、键为 `<provider>|<fingerprint>`，条目保留句子原文与 `capturedAt` 供人工核对。证据：CI Stage 2 覆盖写读回环、新实例读回、键相同返回同一结果。
+- [ ] 1.2 原子写入：临时文件 + `replaceItemAt`，写失败不抛出到调用方（缓存是可选优化）。证据：CI Stage 2 覆盖「目录不存在时自动创建」与写入失败路径不崩溃。
+- [ ] 1.3 只缓存 `source == .online` 的结果：离线降级结果调用 `store` 时不落盘；读取时也不返回离线来源条目。证据：CI Stage 2 断言离线结果不入缓存、在线结果入缓存。
+- [ ] 1.4 容错：文件缺失 / JSON 损坏 / 版本不匹配一律视为空缓存，后续可覆盖写；不抛错、不阻塞讲解。证据：CI Stage 2 用损坏内容与错误版本各一条用例断言返回 nil 且再写可读回。
+- [ ] 1.5 `AppDependencies` 把缓存实现换成 `DiskExplanationCache`（无磁盘权限时回退内存实现），并注入 `FallbackTutorService` 与 `TutorViewModel`。证据：CI Stage 4 编译通过；T06 仍 passed。
+
+## 6b 数据集与演示细节
+
+- [ ] 2.1 收编 1–2 张真实公开素材页面照片进 `Dataset/images`（命名 `real-01.jpg` 等），尺寸与既有页一致或按原图比例记录实际宽高；来源与许可记入 `Dataset/SOURCES.md`。证据：文件入库，`ground-truth.json` 有条目，评测脚本可读。
+- [ ] 2.2 为新增照片补 `ground-truth.json` 条目：只标人工逐行核对过的行，未核对部分显式 `unknown`；不臆造词边界。证据：条目通过评测脚本解析，报告按页分组输出。
+- [ ] 2.3 结果页滚动与按钮可达性：选句后 `explainButton`、`addToWordBookButton` 无需手动滚动即可见；长句卡片不遮挡统计行。证据：CI Stage 5 T04–T06、T09 全过，截图人工核对。
+- [ ] 2.4 文案统一：生词本空态、结果页统计（识别词数 / 词框 / 生词）、复习结束统计三处口径一致；按钮文案统一为动宾结构。证据：截图人工核对，identifier 不变。
+- [ ] 2.5 新增英文 `README.md`：项目简介、三功能、技术栈、CI 徽章、截图（取自 ui-screenshots artifact）、运行说明（CI 与本地构建）、提交物清单。证据：文件入库，徽章指向本仓库 workflow。
+
+## 6c 端到端闭环与验收
+
+- [ ] 3.1 新增 T09 端到端 UI 测试：种子图 → 等 `recognitionSummary` → 点 `wordBox_0` 选句 → 点 `explainButton` → 断言 `explanationCard` 与 `explanationSource`（离线降级）→ 点 `addToWordBookButton` → 切生词本 Tab 断言新词行出现 → 切复习 Tab 完成一轮自评。证据：CI Stage 5 T09 passed 且有耗时记录，附 `t09-walkthrough` 截图。
+- [ ] 3.2 T09 断言边界：只断言关键 identifier 的先后出现，不断言 OCR 精确文本、难词数量、模型文本与缓存命中；超时识别 120s、后续每步 20s，失败附截图与 UI 树。证据：代码静态自查 + CI 首次运行日志。
+- [ ] 3.3 推送后整批验收：OpenSpec strict validate 0 failed，CI 六阶段全绿，artifact 正常；人工核对 T09 截图与 README 渲染；断网（或移除 key）路径手工验证一次缓存命中。证据：CI run ID、用例耗时、artifact 文件名、人工核对结论（无敏感信息）。

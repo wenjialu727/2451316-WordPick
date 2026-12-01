@@ -112,7 +112,7 @@ struct HomeView: View {
     private var resultContent: some View {
         VStack(spacing: 12) {
             if let image = model.croppedImage {
-                WordOverlayView(image: image, tokens: model.tokens)
+                WordOverlayView(image: image, tokens: model.markedTokens)
                     .frame(maxHeight: 420)
                     .padding(.horizontal)
             }
@@ -122,6 +122,8 @@ struct HomeView: View {
                     .accessibilityIdentifier("recognitionSummary")
                 Text("词框 \(model.tokens.count) 个")
                     .accessibilityIdentifier("overlayWordCount")
+                Text("生词 \(model.newWordCount) 个")
+                    .accessibilityIdentifier("newWordSummary")
             }
             .font(.footnote)
             .foregroundStyle(.secondary)

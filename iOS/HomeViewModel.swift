@@ -20,16 +20,24 @@ final class HomeViewModel: ObservableObject {
     @Published private(set) var state: State = .idle
     @Published private(set) var croppedImage: CGImage?
     @Published private(set) var tokens: [WordToken] = []
+    @Published private(set) var markedTokens: [MarkedWordToken] = []
+    @Published private(set) var newWordCount: Int = 0
     @Published private(set) var notice: String?
     @Published var isShowingCamera = false
 
     private let repository: any WordBookRepository
+    private let markingService: VocabMarkingService?
     private let seedImagePath: String?
     private var lastSourceImage: CGImage?
     private var didHandleSeed = false
 
-    init(repository: any WordBookRepository, seedImagePath: String? = nil) {
+    init(
+        repository: any WordBookRepository,
+        markingService: VocabMarkingService? = nil,
+        seedImagePath: String? = nil
+    ) {
         self.repository = repository
+        self.markingService = markingService
         self.seedImagePath = seedImagePath
     }
 
@@ -125,6 +133,8 @@ final class HomeViewModel: ObservableObject {
         state = .idle
         croppedImage = nil
         tokens = []
+        markedTokens = []
+        newWordCount = 0
         lastSourceImage = nil
     }
 
@@ -148,6 +158,22 @@ final class HomeViewModel: ObservableObject {
                     try WordOCR.recognizeWords(in: crop.image)
                 }.value
                 tokens = recognized
+
+                // 标注在后台执行：OCR 结果可能上百词，标注涉及 bundle 词表查词与 NLTagger 调用。
+                if let markingService {
+                    let result = await Task.detached(priority: .userInitiated) {
+                        markingService.mark(recognized)
+                    }.value
+                    markedTokens = result.markedTokens
+                    newWordCount = result.newWordCount
+                } else {
+                    // 资源加载失败时所有 token 都当作 unknown 生词，保证 UI 有确定值可展示。
+                    markedTokens = recognized.map {
+                        MarkedWordToken(token: $0, lemma: $0.text, band: .unknown, isNewWord: true)
+                    }
+                    newWordCount = recognized.count
+                }
+
                 state = .done
             } catch {
                 state = .failed("识别失败，请重试")

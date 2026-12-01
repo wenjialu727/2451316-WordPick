@@ -99,6 +99,52 @@ final class WordPickUITests: XCTestCase {
         XCTAssertTrue(secondBox.exists)
     }
 
+    // T05 — 标注管线接入后结果页展示「生词 N 个」统计；N 随 OCR 结果与词表命中动态变化，
+    // 因此只做格式匹配（非负整数），不断言固定数值或 band 颜色。
+    @MainActor
+    func testT05SeededImageShowsNewWordSummary() {
+        let bundle = Bundle(for: WordPickUITests.self)
+        guard let seedPath = bundle.path(forResource: "page-01", ofType: "png") else {
+            XCTFail("sample image page-01.png missing from UITests bundle")
+            return
+        }
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-seed-image", seedPath]
+        app.launch()
+
+        // 识别完成才会出现摘要；冷模拟器首次加载 Vision/CoreML 可能很慢，给足 120 秒。
+        let recognitionSummary = app.staticTexts["recognitionSummary"]
+        guard recognitionSummary.waitForExistence(timeout: 120) else {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "t05-recognition-timeout"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail("识别未完成。UI 树：\(app.debugDescription)")
+            return
+        }
+
+        let summary = app.staticTexts["newWordSummary"]
+        guard summary.waitForExistence(timeout: 10) else {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "t05-new-word-summary-missing"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail("标注统计未出现。UI 树：\(app.debugDescription)")
+            return
+        }
+
+        let label = summary.label
+        let regex = try! NSRegularExpression(pattern: "^生词 (\\d+) 个$")
+        let range = NSRange(label.startIndex..., in: label)
+        XCTAssertNotNil(regex.firstMatch(in: label, range: range), "newWordSummary label 不符合格式：\(label)")
+
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "t05-vocab-marking"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     // 截图采集：供 CI 导出 ui-screenshots artifact 做人工界面验收。
     @MainActor
     func testCaptureScreenshotsForReview() {

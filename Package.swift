@@ -15,7 +15,8 @@ let package = Package(
     targets: [
         .target(
             name: "WordPickCore",
-            path: "Sources/WordPickCore"
+            path: "Sources/WordPickCore",
+            resources: [.process("Resources/Vocab")]
         ),
         .target(
             name: "WordPickVision",
@@ -30,7 +31,8 @@ let package = Package(
         .testTarget(
             name: "WordPickCoreTests",
             dependencies: ["WordPickCore"],
-            path: "Tests/WordPickCoreTests"
+            path: "Tests/WordPickCoreTests",
+            resources: [.process("Fixtures")]
         ),
         .testTarget(
             name: "WordPickVisionTests",

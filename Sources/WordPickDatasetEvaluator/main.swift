@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import WordPickCore
 import WordPickVision
 
 // 数据集评估入口：逐图跑 document-crop + word-ocr，计算词级 P/R/F1 与行级 CER，

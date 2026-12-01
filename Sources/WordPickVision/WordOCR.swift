@@ -1,6 +1,9 @@
 import CoreGraphics
 import Foundation
 import Vision
+#if canImport(WordPickCore)
+import WordPickCore
+#endif
 
 /// 词级 OCR：精确识别、英语为主，逐词切框后输出相对矫正图、y 轴向下的归一化框。
 public enum WordOCR {

@@ -51,7 +51,7 @@
 		2451316B000000000000000D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/WordPickCore/InMemoryWordBookRepository.swift"; sourceTree = "<group>"; };
 		2451316B000000000000000E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/WordPickCore/ReviewScheduler.swift"; sourceTree = "<group>"; };
 		2451316B000000000000000F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UITests/WordPickUITests.swift"; sourceTree = "<group>"; };
-		2451316B0000000000000040 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/WordPickVision/WordToken.swift"; sourceTree = "<group>"; };
+		2451316B0000000000000040 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/WordPickCore/WordToken.swift"; sourceTree = "<group>"; };
 		2451316B0000000000000041 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/WordPickVision/CoordinateConversion.swift"; sourceTree = "<group>"; };
 		2451316B0000000000000042 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/WordPickVision/DocumentCropper.swift"; sourceTree = "<group>"; };
 		2451316B0000000000000043 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/WordPickVision/WordOCR.swift"; sourceTree = "<group>"; };

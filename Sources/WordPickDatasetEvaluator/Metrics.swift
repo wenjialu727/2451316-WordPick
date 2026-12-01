@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import WordPickCore
 import WordPickVision
 
 /// 词级命中率与行级 CER 的计算。全部为纯函数，便于推理与复用。

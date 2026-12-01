@@ -9,6 +9,13 @@ Usage (Windows or any OS with Pillow installed):
 Outputs:
     dataset/images/page-XX.png
     dataset/ground-truth.json
+
+Annotation convention for real photographs:
+    A line or word whose text is not human-verified must use the marker
+    `unknown` (see UNKNOWN_TEXT). The evaluator skips `unknown` truth entries:
+    they count neither in the recall denominator nor in the CER denominator,
+    and they never participate in word matching. Entries for non-generated
+    images (for example `real-01.jpg`) are preserved when this script re-runs.
 """
 
 import json
@@ -20,6 +27,9 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 DATASET_DIR = ROOT / "dataset"
 IMAGE_DIR = DATASET_DIR / "images"
+
+# Marker for human-unverified ground truth; the evaluator skips these entries.
+UNKNOWN_TEXT = "unknown"
 
 PAGE_WIDTH = 1200
 PAGE_HEIGHT = 1600
@@ -217,25 +227,57 @@ def render_page(page_number, passage, body_font, title_font):
     }
 
 
+def is_generated_page(image_name):
+    return image_name.startswith("page-") and image_name.endswith(".png")
+
+
+def load_preserved_images(ground_truth_path):
+    """读回既有 ground-truth 中非本脚本生成的真实照片条目，避免重跑时被覆盖。"""
+    if not ground_truth_path.exists():
+        return []
+    try:
+        with open(ground_truth_path, encoding="utf-8") as handle:
+            existing = json.load(handle)
+    except (OSError, ValueError) as error:
+        print(f"warning: cannot read existing ground truth ({error}); starting fresh")
+        return []
+    return [item for item in existing.get("images", []) if not is_generated_page(item.get("image", ""))]
+
+
+def unknown_annotation(box):
+    """人工未核对的真值条目；评估器会跳过它，只用于保留版面位置。"""
+    return {"text": UNKNOWN_TEXT, "box": box}
+
+
 def main():
     IMAGE_DIR.mkdir(parents=True, exist_ok=True)
     body_font = load_font(BODY_SIZE)
     title_font = load_font(TITLE_SIZE)
 
+    ground_truth_path = DATASET_DIR / "ground-truth.json"
+    preserved = load_preserved_images(ground_truth_path)
+
     images = []
     for offset, passage in enumerate(PASSAGES):
         images.append(render_page(offset + 1, passage, body_font, title_font))
+
+    images.extend(preserved)
 
     ground_truth = {
         "version": 1,
         "pageSize": {"width": PAGE_WIDTH, "height": PAGE_HEIGHT},
         "images": images,
     }
-    with open(DATASET_DIR / "ground-truth.json", "w", encoding="utf-8") as handle:
+    with open(ground_truth_path, "w", encoding="utf-8") as handle:
         json.dump(ground_truth, handle, ensure_ascii=False, indent=2)
 
-    total_words = sum(len(item["words"]) for item in images)
-    print(f"Generated {len(images)} pages, {total_words} words -> {DATASET_DIR}")
+    total_words = sum(
+        sum(1 for word in item["words"] if word["text"] != UNKNOWN_TEXT) for item in images
+    )
+    print(f"Generated {len(PASSAGES)} pages, {total_words} verified words -> {DATASET_DIR}")
+    if preserved:
+        names = ", ".join(item["image"] for item in preserved)
+        print(f"Preserved {len(preserved)} real-photo entries: {names}")
 
 
 if __name__ == "__main__":

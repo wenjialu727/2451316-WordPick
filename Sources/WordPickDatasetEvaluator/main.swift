@@ -60,15 +60,17 @@ func run() -> Int32 {
         }
 
         let matches = Metrics.matchCount(predicted: tokens, truth: entry.words)
+        // 召回率分母只算已人工核对的真值词，`unknown` 行 / 词不参与。
+        let verifiedTruthCount = Metrics.verifiedWordCount(entry.words)
         let precision = tokens.isEmpty ? 0 : Double(matches) / Double(tokens.count)
-        let recall = entry.words.isEmpty ? 0 : Double(matches) / Double(entry.words.count)
+        let recall = verifiedTruthCount == 0 ? 0 : Double(matches) / Double(verifiedTruthCount)
         let f1 = (precision + recall) > 0 ? 2 * precision * recall / (precision + recall) : 0
 
         let lines = Metrics.groupIntoLines(tokens)
         let cer = Metrics.characterErrorRate(predicted: lines, truth: entry.lines)
 
         totalPredicted += tokens.count
-        totalTruth += entry.words.count
+        totalTruth += verifiedTruthCount
         totalMatches += matches
         totalDistance += cer.distance
         totalCharacters += cer.characters
@@ -78,7 +80,7 @@ func run() -> Int32 {
                 image: entry.image,
                 cropped: crop.cropped,
                 predictedWords: tokens.count,
-                groundTruthWords: entry.words.count,
+                groundTruthWords: verifiedTruthCount,
                 matches: matches,
                 precision: ReportWriter.round(precision),
                 recall: ReportWriter.round(recall),
@@ -93,7 +95,7 @@ func run() -> Int32 {
                 entry.image,
                 crop.cropped ? "yes" : "no",
                 tokens.count,
-                entry.words.count,
+                verifiedTruthCount,
                 precision,
                 recall,
                 f1,

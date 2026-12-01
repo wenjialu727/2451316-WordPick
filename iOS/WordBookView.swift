@@ -11,7 +11,7 @@ struct WordBookView: View {
                     ContentUnavailableView {
                         Label("生词本为空", systemImage: "book")
                     } description: {
-                        Text("在拾词页收集生词后会出现在这里")
+                        Text("在拾词页选中句子后点「加入生词本」，词条会出现在这里")
                     }
                     .accessibilityIdentifier("wordBookEmptyState")
                 } else {

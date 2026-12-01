@@ -110,63 +110,77 @@ struct HomeView: View {
     }
 
     private var resultContent: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                if let image = model.croppedImage {
-                    WordOverlayView(
-                        image: image,
-                        tokens: model.markedTokens,
-                        highlightedIndices: model.highlightedTokenIndices,
-                        onSelectToken: { model.selectSentence(containingTokenIndex: $0) }
-                    )
-                    .frame(maxHeight: 260)
-                    .padding(.horizontal)
-                }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 12) {
+                    if let image = model.croppedImage {
+                        WordOverlayView(
+                            image: image,
+                            tokens: model.markedTokens,
+                            highlightedIndices: model.highlightedTokenIndices,
+                            onSelectToken: { model.selectSentence(containingTokenIndex: $0) }
+                        )
+                        .frame(maxHeight: 260)
+                        .padding(.horizontal)
+                    }
 
-                HStack(spacing: 12) {
-                    Text("识别到 \(model.tokens.count) 个词")
-                        .accessibilityIdentifier("recognitionSummary")
-                    Text("词框 \(model.tokens.count) 个")
-                        .accessibilityIdentifier("overlayWordCount")
-                    Text("生词 \(model.newWordCount) 个")
-                        .accessibilityIdentifier("newWordSummary")
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        Text("识别到 \(model.tokens.count) 个词")
+                            .accessibilityIdentifier("recognitionSummary")
+                        Text("词框 \(model.tokens.count) 个")
+                            .accessibilityIdentifier("overlayWordCount")
+                        Text("生词 \(model.newWordCount) 个")
+                            .accessibilityIdentifier("newWordSummary")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
 
-                tutorSection
+                    tutorSection
 
-                Button {
-                    Task { await model.addSelectedSentenceToWordBook() }
-                } label: {
-                    Label("加入生词本", systemImage: "book.badge.plus")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .disabled(!model.canAddToWordBook)
-                .accessibilityIdentifier("addToWordBookButton")
+                    Button {
+                        Task { await model.addSelectedSentenceToWordBook() }
+                    } label: {
+                        Label("加入生词本", systemImage: "book.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!model.canAddToWordBook)
+                    .accessibilityIdentifier("addToWordBookButton")
 
-                if let notice = model.addedCountNotice {
-                    Text(notice)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("addedCountNotice")
-                }
+                    if let notice = model.addedCountNotice {
+                        Text(notice)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("addedCountNotice")
+                    }
 
-                Button("重新识别") {
-                    model.reset()
+                    Button("重新识别") {
+                        model.reset()
+                    }
+                    .accessibilityIdentifier("retakeButton")
                 }
-                .accessibilityIdentifier("retakeButton")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            // 讲解开始时把讲解区滚入视野，避免卡片出现在屏幕外。
+            .onChange(of: model.tutor.state) { _, state in
+                guard case .idle = state else {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        proxy.scrollTo(Self.tutorAnchor, anchor: .top)
+                    }
+                    return
+                }
+            }
         }
     }
+
+    private static let tutorAnchor = "tutorSection"
 
     @ViewBuilder
     private var tutorSection: some View {
         TutorSectionView(tutor: model.tutor, sentence: model.selectedSentenceText)
             .padding(.horizontal)
+            .id(Self.tutorAnchor)
     }
 
     private func failureContent(message: String) -> some View {

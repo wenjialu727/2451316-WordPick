@@ -42,12 +42,13 @@ final class HomeViewModel: ObservableObject {
         repository: any WordBookRepository,
         markingService: VocabMarkingService? = nil,
         tutorService: any TutorService,
+        cache: any ExplanationCache = InMemoryExplanationCache(),
         intake: WordBookIntake = WordBookIntake(),
         seedImagePath: String? = nil
     ) {
         self.repository = repository
         self.markingService = markingService
-        self.tutor = TutorViewModel(service: tutorService)
+        self.tutor = TutorViewModel(service: tutorService, cache: cache)
         self.intake = intake
         self.seedImagePath = seedImagePath
     }
@@ -190,7 +191,7 @@ final class HomeViewModel: ObservableObject {
         for entry in newEntries {
             try? await repository.add(entry)
         }
-        addedCountNotice = "已加入 \(newEntries.count) 个生词"
+        addedCountNotice = "已加入 \(newEntries.count) 个生词，可在生词本查看"
     }
 
     // MARK: - 管线

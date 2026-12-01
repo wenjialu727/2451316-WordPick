@@ -20,17 +20,16 @@ enum Metrics {
     }
 
     /// 文本比较前的归一化：去首尾空白、转小写、去首尾标点（OCR 常把标点粘在词上）。
+    /// 与 `DatasetTruth.normalize` 共用同一实现，避免真值筛选与匹配用的归一化口径分叉。
     static func normalize(_ text: String) -> String {
-        let punctuation = CharacterSet(charactersIn: ".,;:!?\"'()[]{}“”‘’—–-")
-        return text
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-            .trimmingCharacters(in: punctuation)
+        DatasetTruth.normalize(text)
     }
 
     /// 一一对应的贪心匹配数：每个预测词最多命中一个真值词。
+    /// `unknown` 的真值词表示未人工核对，直接跳过，不进分母也不参与匹配。
     static func matchCount(predicted: [WordToken], truth: [GroundTruthWord]) -> Int {
-        var used = Array(repeating: false, count: truth.count)
+        let verifiedTruth = truth.filter { DatasetTruth.isVerified($0.text) }
+        var used = Array(repeating: false, count: verifiedTruth.count)
         var matches = 0
 
         for token in predicted {
@@ -39,7 +38,7 @@ enum Metrics {
 
             var bestIndex: Int?
             var bestIoU: CGFloat = iouThreshold
-            for (index, candidate) in truth.enumerated() where !used[index] {
+            for (index, candidate) in verifiedTruth.enumerated() where !used[index] {
                 guard normalize(candidate.text) == tokenText else { continue }
                 let value = iou(token.boundingBox, candidate.box.cgRect)
                 if value >= bestIoU {
@@ -53,6 +52,11 @@ enum Metrics {
             }
         }
         return matches
+    }
+
+    /// 已人工核对的真值词数，用作召回率分母（与 `matchCount` 的匹配范围一致）。
+    static func verifiedWordCount(_ truth: [GroundTruthWord]) -> Int {
+        truth.filter { DatasetTruth.isVerified($0.text) }.count
     }
 
     struct PredictedLine {
@@ -100,6 +104,7 @@ enum Metrics {
     }
 
     /// 行级 CER：每条真值行配一条纵向最近的行，累加编辑距离后除以真值字符总数。
+    /// `unknown` 行表示未人工核对，跳过：不计字符数，也不计距离。
     static func characterErrorRate(
         predicted: [PredictedLine],
         truth: [GroundTruthLine]
@@ -107,7 +112,7 @@ enum Metrics {
         var distance = 0
         var characters = 0
 
-        for line in truth {
+        for line in truth where DatasetTruth.isVerified(line.text) {
             let targetY = line.box.y + line.box.height / 2
             let nearest = predicted.min {
                 abs(Double($0.box.midY) - targetY) < abs(Double($1.box.midY) - targetY)

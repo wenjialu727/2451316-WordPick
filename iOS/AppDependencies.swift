@@ -49,6 +49,10 @@ enum AppDependencies {
         )
     }()
 
+    /// 讲解缓存：落盘实现让断网演示仍能命中此前的在线讲解。
+    /// 目录不可写时 `DiskExplanationCache` 内部静默失败，只损失命中机会，不影响讲解。
+    private static let explanationCache: any ExplanationCache = DiskExplanationCache()
+
     /// 发音与摇一摇是所有 Tab 共享的横切依赖。
     static let speechService: any SpeechService = SpeechSynthesizerService()
 
@@ -63,6 +67,7 @@ enum AppDependencies {
             repository: wordBookRepository,
             markingService: markingService,
             tutorService: tutorService,
+            cache: explanationCache,
             intake: WordBookIntake(dictionary: dictionary),
             seedImagePath: seedImagePath()
         )

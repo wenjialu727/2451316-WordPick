@@ -49,24 +49,67 @@ enum AppDependencies {
         )
     }()
 
+    /// 发音与摇一摇是所有 Tab 共享的横切依赖。
+    static let speechService: any SpeechService = SpeechSynthesizerService()
+
+    @MainActor
+    static func makeShakeObserver() -> MotionShakeObserver {
+        MotionShakeObserver()
+    }
+
     @MainActor
     static func makeHomeModel() -> HomeViewModel {
         HomeViewModel(
             repository: wordBookRepository,
             markingService: markingService,
             tutorService: tutorService,
+            intake: WordBookIntake(dictionary: dictionary),
             seedImagePath: seedImagePath()
         )
     }
 
     @MainActor
     static func makeWordBookModel() -> WordBookViewModel {
-        WordBookViewModel(repository: wordBookRepository)
+        WordBookViewModel(repository: wordBookRepository, speech: speechService)
     }
 
     @MainActor
     static func makeReviewModel() -> ReviewViewModel {
-        ReviewViewModel(repository: wordBookRepository, scheduler: reviewScheduler)
+        ReviewViewModel(
+            repository: wordBookRepository,
+            scheduler: reviewScheduler,
+            speech: speechService
+        )
+    }
+
+    /// `--uitest-seed-wordbook` 时预置 3 个词，仅在生词本为空时写入；正常启动不预置。
+    /// 释义与音标取自离线词典，缺失留空，不编造。
+    @MainActor
+    static func seedWordBookIfRequested(arguments: [String] = ProcessInfo.processInfo.arguments) async {
+        guard arguments.contains("--uitest-seed-wordbook") else { return }
+        guard await wordBookRepository.allEntries().isEmpty else { return }
+
+        let now = Date()
+        let seeds: [(lemma: String, band: WordBand, state: ReviewState)] = [
+            ("abandon", .cet4, .new),
+            ("inconsequence", .cet6, .learning),
+            ("nite", .basic, .mastered),
+        ]
+        for seed in seeds {
+            let lookup = dictionary?.lookup(seed.lemma)
+            let entry = WordEntry(
+                lemma: seed.lemma,
+                surfaceForm: seed.lemma,
+                band: seed.band,
+                phonetic: lookup?.phonetic ?? "",
+                meanings: lookup?.chineseMeanings ?? [],
+                source: "uitest",
+                addedAt: now,
+                reviewState: seed.state,
+                nextReviewAt: now.addingTimeInterval(-86_400)
+            )
+            try? await wordBookRepository.add(entry)
+        }
     }
 
     /// 解析 `--uitest-seed-image <绝对路径>`，供 UI 测试与演示注入确定性样本图。

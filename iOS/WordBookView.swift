@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 生词本 Tab：空态提示 + 当前生词计数。
+/// 生词本 Tab：空态提示 + 真实列表（词形 / 音标 / band / 加入时间 / 复习状态）+ 发音入口。
 struct WordBookView: View {
     @ObservedObject var model: WordBookViewModel
 
@@ -16,16 +16,7 @@ struct WordBookView: View {
                     .accessibilityIdentifier("wordBookEmptyState")
                 } else {
                     List(model.entries) { entry in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.lemma)
-                                .font(.headline)
-                            if !entry.meanings.isEmpty {
-                                Text(entry.meanings.joined(separator: "；"))
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .accessibilityIdentifier("wordRow_\(entry.lemma)")
+                        row(for: entry)
                     }
                 }
             }
@@ -42,5 +33,54 @@ struct WordBookView: View {
                 Task { await model.load() }
             }
         }
+    }
+
+    private func row(for entry: WordEntry) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(entry.lemma)
+                        .font(.headline)
+                        .accessibilityIdentifier("wordRow_\(entry.lemma)")
+                    Text(entry.band.displayName)
+                        .font(.caption2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                        .accessibilityIdentifier("bandBadge_\(entry.lemma)")
+                    Text(entry.reviewState.displayName)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("reviewStateBadge_\(entry.lemma)")
+                }
+
+                if !entry.phonetic.isEmpty {
+                    Text(entry.phonetic)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                if !entry.meanings.isEmpty {
+                    Text(entry.meanings.prefix(1).joined(separator: "；"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                Text(entry.addedAt.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+
+            Spacer(minLength: 0)
+
+            Button {
+                model.speak(entry)
+            } label: {
+                Image(systemName: "speaker.wave.2")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("speakButton_\(entry.lemma)")
+        }
+        .padding(.vertical, 2)
     }
 }

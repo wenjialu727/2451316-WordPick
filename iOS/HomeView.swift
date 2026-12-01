@@ -136,6 +136,23 @@ struct HomeView: View {
 
                 tutorSection
 
+                Button {
+                    Task { await model.addSelectedSentenceToWordBook() }
+                } label: {
+                    Label("加入生词本", systemImage: "book.badge.plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(!model.canAddToWordBook)
+                .accessibilityIdentifier("addToWordBookButton")
+
+                if let notice = model.addedCountNotice {
+                    Text(notice)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("addedCountNotice")
+                }
+
                 Button("重新识别") {
                     model.reset()
                 }

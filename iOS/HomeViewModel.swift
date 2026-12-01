@@ -24,6 +24,7 @@ final class HomeViewModel: ObservableObject {
     @Published private(set) var newWordCount: Int = 0
     @Published private(set) var sentences: [Sentence] = []
     @Published private(set) var selectedSentenceIndex: Int?
+    @Published private(set) var addedCountNotice: String?
     @Published private(set) var notice: String?
     @Published var isShowingCamera = false
 
@@ -32,6 +33,7 @@ final class HomeViewModel: ObservableObject {
 
     private let repository: any WordBookRepository
     private let markingService: VocabMarkingService?
+    private let intake: WordBookIntake
     private let seedImagePath: String?
     private var lastSourceImage: CGImage?
     private var didHandleSeed = false
@@ -40,11 +42,13 @@ final class HomeViewModel: ObservableObject {
         repository: any WordBookRepository,
         markingService: VocabMarkingService? = nil,
         tutorService: any TutorService,
+        intake: WordBookIntake = WordBookIntake(),
         seedImagePath: String? = nil
     ) {
         self.repository = repository
         self.markingService = markingService
         self.tutor = TutorViewModel(service: tutorService)
+        self.intake = intake
         self.seedImagePath = seedImagePath
     }
 
@@ -144,6 +148,7 @@ final class HomeViewModel: ObservableObject {
         newWordCount = 0
         sentences = []
         selectedSentenceIndex = nil
+        addedCountNotice = nil
         tutor.reset()
         lastSourceImage = nil
     }
@@ -153,6 +158,7 @@ final class HomeViewModel: ObservableObject {
     /// 点中某个词框时选中它所在的句子；未命中任何句子时清空选择。
     func selectSentence(containingTokenIndex tokenIndex: Int) {
         selectedSentenceIndex = sentences.firstIndex { $0.tokenIndices.contains(tokenIndex) }
+        addedCountNotice = nil
     }
 
     var selectedSentenceText: String? {
@@ -164,6 +170,27 @@ final class HomeViewModel: ObservableObject {
     var highlightedTokenIndices: Set<Int> {
         guard let index = selectedSentenceIndex, sentences.indices.contains(index) else { return [] }
         return Set(sentences[index].tokenIndices)
+    }
+
+    var canAddToWordBook: Bool {
+        selectedSentenceIndex != nil
+    }
+
+    // MARK: - 加入生词本
+
+    /// 把选中句内的生词批量加入生词本；选拔与去重在 `WordBookIntake`，此处只做写入。
+    func addSelectedSentenceToWordBook() async {
+        guard let index = selectedSentenceIndex, sentences.indices.contains(index) else { return }
+        let existingLemmas = Set(await repository.allEntries().map(\.lemma))
+        let newEntries = intake.entries(
+            from: markedTokens,
+            sentenceTokenIndices: sentences[index].tokenIndices,
+            existingLemmas: existingLemmas
+        )
+        for entry in newEntries {
+            try? await repository.add(entry)
+        }
+        addedCountNotice = "已加入 \(newEntries.count) 个生词"
     }
 
     // MARK: - 管线

@@ -5,14 +5,20 @@ struct WordPickApp: App {
     @StateObject private var homeModel = AppDependencies.makeHomeModel()
     @StateObject private var wordBookModel = AppDependencies.makeWordBookModel()
     @StateObject private var reviewModel = AppDependencies.makeReviewModel()
+    @StateObject private var shakeObserver = AppDependencies.makeShakeObserver()
 
     var body: some Scene {
         WindowGroup {
             RootTabView(
                 homeModel: homeModel,
                 wordBookModel: wordBookModel,
-                reviewModel: reviewModel
+                reviewModel: reviewModel,
+                shakeObserver: shakeObserver
             )
+            .task {
+                // UI 测试预置数据；正常启动为无操作。
+                await AppDependencies.seedWordBookIfRequested()
+            }
         }
     }
 }
@@ -22,6 +28,7 @@ struct RootTabView: View {
     @ObservedObject var homeModel: HomeViewModel
     @ObservedObject var wordBookModel: WordBookViewModel
     @ObservedObject var reviewModel: ReviewViewModel
+    @ObservedObject var shakeObserver: MotionShakeObserver
 
     var body: some View {
         TabView {
@@ -35,7 +42,7 @@ struct RootTabView: View {
                     Label("生词本", systemImage: "book")
                 }
 
-            ReviewView(model: reviewModel)
+            ReviewView(model: reviewModel, shake: shakeObserver)
                 .tabItem {
                     Label("复习", systemImage: "clock.arrow.circlepath")
                 }

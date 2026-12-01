@@ -25,11 +25,36 @@ enum AppDependencies {
         return VocabMarkingService(vocabulary: vocabulary, lemmatizer: lemmatizer)
     }()
 
+    private static let dictionary: DictionaryService? = {
+        try? DictionaryService(bundle: Bundle.main)
+    }()
+
+    /// 离线讲解；资源异常时退化到空词典，仍返回结构合法的降级结果。
+    private static let offlineTutor: any TutorService = {
+        guard let vocabulary, let lemmatizer, let dictionary else {
+            return OfflineTutorService(
+                lemmatizer: RuleLemmatizer(vocabulary: VocabularyIndex(basic: [])),
+                dictionary: DictionaryService(entries: [])
+            )
+        }
+        return OfflineTutorService(lemmatizer: lemmatizer, dictionary: dictionary)
+    }()
+
+    /// 有 key → 在线优先、失败降级离线；无 key → 直接离线，不发起网络请求。
+    private static let tutorService: any TutorService = {
+        guard let configuration = TutorConfiguration.resolve() else { return offlineTutor }
+        return FallbackTutorService(
+            primary: DeepSeekTutorService(apiKey: configuration.apiKey),
+            fallback: offlineTutor
+        )
+    }()
+
     @MainActor
     static func makeHomeModel() -> HomeViewModel {
         HomeViewModel(
             repository: wordBookRepository,
             markingService: markingService,
+            tutorService: tutorService,
             seedImagePath: seedImagePath()
         )
     }

@@ -6,6 +6,9 @@ import SwiftUI
 struct WordOverlayView: View {
     let image: CGImage
     let tokens: [MarkedWordToken]
+    /// 选中句内的词框索引；有值时绘制 2pt 外扩高亮环。
+    let highlightedIndices: Set<Int>
+    let onSelectToken: (Int) -> Void
 
     var body: some View {
         GeometryReader { geometry in
@@ -31,6 +34,15 @@ struct WordOverlayView: View {
                         }
                         .frame(width: max(rect.width, 1), height: max(rect.height, 1))
                         .offset(x: rect.minX, y: rect.minY)
+                        .overlay {
+                            if highlightedIndices.contains(index) {
+                                Rectangle()
+                                    .stroke(Color.accentColor, lineWidth: 2)
+                                    .padding(-2)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { onSelectToken(index) }
                         .accessibilityElement()
                         .accessibilityIdentifier("wordBox_\(index)")
                         .accessibilityLabel(token.text)

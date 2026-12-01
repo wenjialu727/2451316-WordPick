@@ -22,8 +22,13 @@ final class HomeViewModel: ObservableObject {
     @Published private(set) var tokens: [WordToken] = []
     @Published private(set) var markedTokens: [MarkedWordToken] = []
     @Published private(set) var newWordCount: Int = 0
+    @Published private(set) var sentences: [Sentence] = []
+    @Published private(set) var selectedSentenceIndex: Int?
     @Published private(set) var notice: String?
     @Published var isShowingCamera = false
+
+    /// 讲句子模型；View 只通过它读取状态，不自行拼装讲解逻辑。
+    let tutor: TutorViewModel
 
     private let repository: any WordBookRepository
     private let markingService: VocabMarkingService?
@@ -34,10 +39,12 @@ final class HomeViewModel: ObservableObject {
     init(
         repository: any WordBookRepository,
         markingService: VocabMarkingService? = nil,
+        tutorService: any TutorService,
         seedImagePath: String? = nil
     ) {
         self.repository = repository
         self.markingService = markingService
+        self.tutor = TutorViewModel(service: tutorService)
         self.seedImagePath = seedImagePath
     }
 
@@ -135,7 +142,28 @@ final class HomeViewModel: ObservableObject {
         tokens = []
         markedTokens = []
         newWordCount = 0
+        sentences = []
+        selectedSentenceIndex = nil
+        tutor.reset()
         lastSourceImage = nil
+    }
+
+    // MARK: - 选句
+
+    /// 点中某个词框时选中它所在的句子；未命中任何句子时清空选择。
+    func selectSentence(containingTokenIndex tokenIndex: Int) {
+        selectedSentenceIndex = sentences.firstIndex { $0.tokenIndices.contains(tokenIndex) }
+    }
+
+    var selectedSentenceText: String? {
+        guard let index = selectedSentenceIndex, sentences.indices.contains(index) else { return nil }
+        return sentences[index].text
+    }
+
+    /// 选中句内的词框索引，用于 2pt 外扩高亮环。
+    var highlightedTokenIndices: Set<Int> {
+        guard let index = selectedSentenceIndex, sentences.indices.contains(index) else { return [] }
+        return Set(sentences[index].tokenIndices)
     }
 
     // MARK: - 管线
@@ -173,6 +201,14 @@ final class HomeViewModel: ObservableObject {
                     }
                     newWordCount = recognized.count
                 }
+
+                // 句子组装同样在后台完成：纯几何 + 标点规则，无平台依赖。
+                // 必须先于 `.done` 发布，否则结果页出现时句子尚未就绪，点词选句会落空。
+                let segmented = await Task.detached(priority: .userInitiated) {
+                    SentenceSegmenter().sentences(from: recognized)
+                }.value
+                sentences = segmented
+                selectedSentenceIndex = nil
 
                 state = .done
             } catch {

@@ -110,29 +110,46 @@ struct HomeView: View {
     }
 
     private var resultContent: some View {
-        VStack(spacing: 12) {
-            if let image = model.croppedImage {
-                WordOverlayView(image: image, tokens: model.markedTokens)
-                    .frame(maxHeight: 420)
+        ScrollView {
+            VStack(spacing: 12) {
+                if let image = model.croppedImage {
+                    WordOverlayView(
+                        image: image,
+                        tokens: model.markedTokens,
+                        highlightedIndices: model.highlightedTokenIndices,
+                        onSelectToken: { model.selectSentence(containingTokenIndex: $0) }
+                    )
+                    .frame(maxHeight: 260)
                     .padding(.horizontal)
-            }
+                }
 
-            HStack(spacing: 12) {
-                Text("识别到 \(model.tokens.count) 个词")
-                    .accessibilityIdentifier("recognitionSummary")
-                Text("词框 \(model.tokens.count) 个")
-                    .accessibilityIdentifier("overlayWordCount")
-                Text("生词 \(model.newWordCount) 个")
-                    .accessibilityIdentifier("newWordSummary")
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    Text("识别到 \(model.tokens.count) 个词")
+                        .accessibilityIdentifier("recognitionSummary")
+                    Text("词框 \(model.tokens.count) 个")
+                        .accessibilityIdentifier("overlayWordCount")
+                    Text("生词 \(model.newWordCount) 个")
+                        .accessibilityIdentifier("newWordSummary")
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
 
-            Button("重新识别") {
-                model.reset()
+                tutorSection
+
+                Button("重新识别") {
+                    model.reset()
+                }
+                .accessibilityIdentifier("retakeButton")
             }
-            .accessibilityIdentifier("retakeButton")
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
         }
+    }
+
+    @ViewBuilder
+    private var tutorSection: some View {
+        TutorSectionView(tutor: model.tutor, sentence: model.selectedSentenceText)
+            .padding(.horizontal)
     }
 
     private func failureContent(message: String) -> some View {

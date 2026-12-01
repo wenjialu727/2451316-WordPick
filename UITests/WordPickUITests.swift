@@ -145,6 +145,72 @@ final class WordPickUITests: XCTestCase {
         add(attachment)
     }
 
+    // T06 — 点词选句 → 「讲解这句」→ 讲解卡片。CI 未配置 key，因此固定走离线降级路径；
+    // 不断言难词条数与任何模型文本，只验证卡片与来源标签。
+    @MainActor
+    func testT06SeededImageExplainsSentenceOffline() {
+        let bundle = Bundle(for: WordPickUITests.self)
+        guard let seedPath = bundle.path(forResource: "page-01", ofType: "png") else {
+            XCTFail("sample image page-01.png missing from UITests bundle")
+            return
+        }
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-seed-image", seedPath]
+        app.launch()
+
+        let summary = app.staticTexts["recognitionSummary"]
+        guard summary.waitForExistence(timeout: 120) else {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "t06-recognition-timeout"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail("识别未完成。UI 树：\(app.debugDescription)")
+            return
+        }
+
+        let firstBox = app.descendants(matching: .any).matching(identifier: "wordBox_0").firstMatch
+        guard firstBox.waitForExistence(timeout: 10) else {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "t06-wordbox-missing"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail("词框元素未暴露。UI 树：\(app.debugDescription)")
+            return
+        }
+        firstBox.tap()
+
+        let explainButton = app.buttons["explainButton"]
+        guard explainButton.waitForExistence(timeout: 10) else {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "t06-explain-button-missing"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail("选句后未出现讲解按钮。UI 树：\(app.debugDescription)")
+            return
+        }
+        explainButton.tap()
+
+        let card = app.staticTexts["explanationCard"]
+        guard card.waitForExistence(timeout: 30) else {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "t06-explanation-card-missing"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail("讲解卡片未出现。UI 树：\(app.debugDescription)")
+            return
+        }
+
+        let source = app.staticTexts["explanationSource"]
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertEqual(source.label, "离线降级")
+
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "t06-ai-tutor"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     // 截图采集：供 CI 导出 ui-screenshots artifact 做人工界面验收。
     @MainActor
     func testCaptureScreenshotsForReview() {

@@ -326,6 +326,7 @@ final class WordPickUITests: XCTestCase {
         attachScreenshot(named: "t08-review-session", of: app)
     }
 
+    @MainActor
     private func attachScreenshot(named name: String, of app: XCUIApplication) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

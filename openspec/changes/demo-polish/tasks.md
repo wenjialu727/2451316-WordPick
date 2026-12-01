@@ -2,19 +2,23 @@
 
 ## 6a 讲解缓存落盘
 
-- [ ] 1.1 实现 `DiskExplanationCache`（实现既有 `ExplanationCache` 协议）：单文件 JSON、`version` 字段、键为 `<provider>|<fingerprint>`，条目保留句子原文与 `capturedAt` 供人工核对。证据：CI Stage 2 覆盖写读回环、新实例读回、键相同返回同一结果。
-- [ ] 1.2 原子写入：临时文件 + `replaceItemAt`，写失败不抛出到调用方（缓存是可选优化）。证据：CI Stage 2 覆盖「目录不存在时自动创建」与写入失败路径不崩溃。
-- [ ] 1.3 只缓存 `source == .online` 的结果：离线降级结果调用 `store` 时不落盘；读取时也不返回离线来源条目。证据：CI Stage 2 断言离线结果不入缓存、在线结果入缓存。
-- [ ] 1.4 容错：文件缺失 / JSON 损坏 / 版本不匹配一律视为空缓存，后续可覆盖写；不抛错、不阻塞讲解。证据：CI Stage 2 用损坏内容与错误版本各一条用例断言返回 nil 且再写可读回。
-- [ ] 1.5 `AppDependencies` 把缓存实现换成 `DiskExplanationCache`（无磁盘权限时回退内存实现），并注入 `FallbackTutorService` 与 `TutorViewModel`。证据：CI Stage 4 编译通过；T06 仍 passed。
+- [x] 1.1 实现 `DiskExplanationCache`（实现既有 `ExplanationCache` 协议）：单文件 JSON、`version` 字段、键为 `<provider>|<fingerprint>`，条目保留句子原文与 `capturedAt` 供人工核对。证据：CI Stage 2 覆盖写读回环、新实例读回、键相同返回同一结果。
+- [x] 1.2 原子写入：临时文件 + `replaceItemAt`，写失败不抛出到调用方（缓存是可选优化）。证据：CI Stage 2 覆盖「目录不存在时自动创建」与写入失败路径不崩溃。
+- [x] 1.3 只缓存 `source == .online` 的结果：离线降级结果调用 `store` 时不落盘；读取时也不返回离线来源条目。证据：CI Stage 2 断言离线结果不入缓存、在线结果入缓存。
+- [x] 1.4 容错：文件缺失 / JSON 损坏 / 版本不匹配一律视为空缓存，后续可覆盖写；不抛错、不阻塞讲解。证据：CI Stage 2 用损坏内容与错误版本各一条用例断言返回 nil 且再写可读回。
+- [x] 1.5 `AppDependencies` 把缓存实现换成 `DiskExplanationCache`（无磁盘权限时回退内存实现），并注入 `FallbackTutorService` 与 `TutorViewModel`。证据：CI Stage 4 编译通过；T06 仍 passed。
 
 ## 6b 数据集与演示细节
 
-- [ ] 2.1 收编 1–2 张真实公开素材页面照片进 `Dataset/images`（命名 `real-01.jpg` 等），尺寸与既有页一致或按原图比例记录实际宽高；来源与许可记入 `Dataset/SOURCES.md`。证据：文件入库，`ground-truth.json` 有条目，评测脚本可读。
+- [ ] 2.1（待实拍素材）收编 1–2 张真实公开素材页面照片进 `Dataset/images`（命名 `real-01.jpg` 等），尺寸与既有页一致或按原图比例记录实际宽高；来源与许可记入 `Dataset/SOURCES.md`。证据：文件入库，`ground-truth.json` 有条目，评测脚本可读。
 - [ ] 2.2 为新增照片补 `ground-truth.json` 条目：只标人工逐行核对过的行，未核对部分显式 `unknown`；不臆造词边界。证据：条目通过评测脚本解析，报告按页分组输出。
-- [ ] 2.3 结果页滚动与按钮可达性：选句后 `explainButton`、`addToWordBookButton` 无需手动滚动即可见；长句卡片不遮挡统计行。证据：CI Stage 5 T04–T06、T09 全过，截图人工核对。
-- [ ] 2.4 文案统一：生词本空态、结果页统计（识别词数 / 词框 / 生词）、复习结束统计三处口径一致；按钮文案统一为动宾结构。证据：截图人工核对，identifier 不变。
-- [ ] 2.5 新增英文 `README.md`：项目简介、三功能、技术栈、CI 徽章、截图（取自 ui-screenshots artifact）、运行说明（CI 与本地构建）、提交物清单。证据：文件入库，徽章指向本仓库 workflow。
+- [x] 2.3 结果页滚动与按钮可达性：选句后 `explainButton`、`addToWordBookButton` 无需手动滚动即可见；长句卡片不遮挡统计行。证据：CI Stage 5 T04–T06、T09 全过，截图人工核对。
+- [x] 2.4 文案统一：生词本空态、结果页统计（识别词数 / 词框 / 生词）、复习结束统计三处口径一致；按钮文案统一为动宾结构。证据：截图人工核对，identifier 不变。
+- [x] 2.5 新增英文 `README.md`：项目简介、三功能、技术栈、CI 徽章、截图（取自 ui-screenshots artifact）、运行说明（CI 与本地构建）、提交物清单。证据：文件入库，徽章指向本仓库 workflow。
+
+> 6a 完成记录：CI run 46636142780 六阶段全绿，Stage 2 覆盖磁盘缓存 7 个用例（写读回环、新实例读回、句子原文留存、离线不入缓存、损坏容错、目录自建、并发写）；Stage 4 编译通过。
+>
+> 6b 完成记录：CI run 46642751759 六阶段全绿，Stage 2 新增 `DatasetTruth` 5 个用例、Stage 3 评估报告指标与上一版一致（十页无 `unknown`）。README、演示脚本、结果页滚动与文案已入库；**2.1 / 2.2 的真实照片待实拍素材提供后补**（脚本已支持 `unknown` 标注并在重跑时保留真实页条目）。
 
 ## 6c 端到端闭环与验收
 

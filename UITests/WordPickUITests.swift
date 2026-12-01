@@ -322,6 +322,197 @@ final class WordPickUITests: XCTestCase {
         attachScreenshot(named: "t08-review-session", of: app)
     }
 
+    // T09 — 端到端演示闭环：识别 → 选句 → 讲解（离线）→ 加入生词本 → 生词本可见 → 复习一轮。
+    // 只用 `--uitest-seed-image`，不叠加 `--uitest-seed-wordbook`，生词本从空开始以保证断言无歧义。
+    // 只断言 identifier 的先后出现，不断言 OCR 精确文本、难词数量、模型文本与调度数值。
+    @MainActor
+    func testT09EndToEndDemoWalkthrough() {
+        let bundle = Bundle(for: WordPickUITests.self)
+        guard let seedPath = bundle.path(forResource: "page-01", ofType: "png") else {
+            XCTFail("sample image page-01.png missing from UITests bundle")
+            return
+        }
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-seed-image", seedPath]
+        app.launch()
+
+        // 1. 识别完成
+        let summary = app.staticTexts["recognitionSummary"]
+        guard summary.waitForExistence(timeout: 120) else {
+            fail("t09-recognition-timeout", "识别未完成", app)
+            return
+        }
+
+        // 2. 选句 → 讲解（离线降级）
+        let explainButton = app.buttons["explainButton"]
+        guard selectSentenceAndWaitForExplainButton(app: app, explainButton: explainButton) else {
+            fail("t09-explain-button-missing", "选句后未出现讲解按钮", app)
+            return
+        }
+        explainButton.tap()
+
+        let card = app.staticTexts["explanationCard"]
+        guard card.waitForExistence(timeout: 30) else {
+            fail("t09-explanation-card-missing", "讲解卡片未出现", app)
+            return
+        }
+        let source = app.staticTexts["explanationSource"]
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertEqual(source.label, "离线降级")
+
+        // 3. 加入生词本：换几句直到有生词被写入（首句可能全是基础词）
+        let addButton = app.buttons["addToWordBookButton"]
+        guard addButton.waitForExistence(timeout: 10) else {
+            fail("t09-add-button-missing", "加入生词本按钮未出现", app)
+            return
+        }
+        var addedCount = 0
+        for index in 0..<6 where addedCount == 0 {
+            if index > 0 {
+                // 换一句：回到顶部后点下一个词框
+                scrollToTop(app: app)
+                let box = app.descendants(matching: .any).matching(identifier: "wordBox_\(index)").firstMatch
+                guard box.waitForExistence(timeout: 5), box.isHittable else { continue }
+                box.tap()
+                guard explainButton.waitForExistence(timeout: 5), explainButton.isHittable else { continue }
+                explainButton.tap()
+                guard card.waitForExistence(timeout: 30) else { continue }
+            }
+            scrollToHittable(addButton, in: app)
+            guard addButton.isHittable else { continue }
+            addButton.tap()
+            let notice = app.staticTexts["addedCountNotice"]
+            if notice.waitForExistence(timeout: 10) {
+                addedCount = max(addedCount, Self.addedCount(from: notice.label))
+            }
+        }
+        XCTAssertGreaterThan(addedCount, 0, "没有生词被加入，无法继续闭环断言。UI 树：\(app.debugDescription)")
+
+        // 4. 生词本可见新词
+        let wordBookTab = app.tabBars.buttons["生词本"]
+        guard wordBookTab.waitForExistence(timeout: 20) else {
+            fail("t09-tabbar-missing", "Tab 栏未出现", app)
+            return
+        }
+        wordBookTab.tap()
+
+        let anyRow = app.staticTexts
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "wordRow_"))
+            .firstMatch
+        guard anyRow.waitForExistence(timeout: 30) else {
+            fail("t09-wordbook-empty", "生词本未出现新词", app)
+            return
+        }
+        XCTAssertFalse(app.staticTexts["wordBookEmptyState"].exists, "加入后不应仍显示空态")
+
+        // 5. 复习一轮
+        app.tabBars.buttons["复习"].tap()
+
+        let startButton = app.buttons["startReviewButton"]
+        guard startButton.waitForExistence(timeout: 20) else {
+            fail("t09-start-review-missing", "开始复习按钮未出现", app)
+            return
+        }
+        XCTAssertTrue(startButton.isEnabled, "新加入的词应立即到期")
+        startButton.tap()
+
+        let front = app.staticTexts["reviewCardFront"]
+        guard front.waitForExistence(timeout: 20) else {
+            fail("t09-review-front-missing", "复习卡片正面未出现", app)
+            return
+        }
+        let firstLemma = front.label
+
+        let revealButton = app.buttons["revealButton"]
+        guard revealButton.waitForExistence(timeout: 10) else {
+            fail("t09-reveal-missing", "翻面按钮未出现", app)
+            return
+        }
+        revealButton.tap()
+
+        guard app.staticTexts["reviewCardBack"].waitForExistence(timeout: 10) else {
+            fail("t09-review-back-missing", "翻面后未显示释义面", app)
+            return
+        }
+
+        let knownButton = app.buttons["rateKnownButton"]
+        guard knownButton.waitForExistence(timeout: 10) else {
+            fail("t09-rate-missing", "自评按钮未出现", app)
+            return
+        }
+        knownButton.tap()
+
+        // 推进或结束：多词时换下一张正面，单词时直接出统计
+        let advanced = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND label != %@", firstLemma),
+            object: app.staticTexts["reviewCardFront"]
+        )
+        let summaryExpectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true"),
+            object: app.staticTexts["reviewSummary"]
+        )
+        let result = XCTWaiter().wait(for: [advanced, summaryExpectation], timeout: 15)
+        XCTAssertEqual(result, .completed, "自评后未推进到下一张卡片。UI 树：\(app.debugDescription)")
+
+        attachScreenshot(named: "t09-full-demo", of: app)
+    }
+
+    // MARK: - T09 辅助
+
+    /// 依次尝试前几个词框，直到 `explainButton` 出现（选句成功）。
+    @MainActor
+    private func selectSentenceAndWaitForExplainButton(
+        app: XCUIApplication,
+        explainButton: XCUIElement
+    ) -> Bool {
+        for index in 0..<5 {
+            let box = app.descendants(matching: .any)
+                .matching(identifier: "wordBox_\(index)")
+                .firstMatch
+            guard box.waitForExistence(timeout: 10), box.isHittable else { continue }
+            box.tap()
+            if explainButton.waitForExistence(timeout: 5) {
+                return true
+            }
+        }
+        return explainButton.waitForExistence(timeout: 5)
+    }
+
+    /// 向上滚动直到元素可点击，最多 4 次。
+    @MainActor
+    private func scrollToHittable(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 4) {
+        var attempts = 0
+        while !element.isHittable, attempts < maxSwipes {
+            app.swipeUp()
+            attempts += 1
+        }
+    }
+
+    @MainActor
+    private func scrollToTop(app: XCUIApplication, maxSwipes: Int = 4) {
+        var attempts = 0
+        while attempts < maxSwipes {
+            app.swipeDown()
+            attempts += 1
+        }
+    }
+
+    /// 从「已加入 N 个生词…」里取出 N；解析失败返回 0。
+    static func addedCount(from label: String) -> Int {
+        guard let range = label.range(of: #"已加入 (\d+) 个生词"#, options: .regularExpression) else {
+            return 0
+        }
+        let digits = label[range].filter(\.isNumber)
+        return Int(digits) ?? 0
+    }
+
+    @MainActor
+    private func fail(_ screenshotName: String, _ message: String, _ app: XCUIApplication) {
+        attachScreenshot(named: screenshotName, of: app)
+        XCTFail("\(message)。UI 树：\(app.debugDescription)")
+    }
+
     @MainActor
     private func attachScreenshot(named name: String, of app: XCUIApplication) {
         let attachment = XCTAttachment(screenshot: app.screenshot())

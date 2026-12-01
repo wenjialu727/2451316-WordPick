@@ -84,7 +84,9 @@ final class LemmatizerTests: XCTestCase {
     }
 }
 
-private final class StubLemmatizer: Lemmatizer {
+/// 测试替身需记录调用入参，故为引用类型；每个测试方法独占实例且仅在单线程内使用，
+/// 因此对编译器的 Sendable 要求做 `@unchecked` 声明。
+private final class StubLemmatizer: Lemmatizer, @unchecked Sendable {
     let result: String
     private(set) var inputs: [String] = []
 

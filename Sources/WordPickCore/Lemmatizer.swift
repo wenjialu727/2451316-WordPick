@@ -1,7 +1,8 @@
 import Foundation
 
 /// 同步词形还原契约；平台实现与规则实现均可注入下游服务。
-public protocol Lemmatizer {
+/// 继承 `Sendable` 使 existential 可在跨 actor 边界与 static 常量中安全持有。
+public protocol Lemmatizer: Sendable {
     func lemma(for surfaceForm: String) -> String
 }
 

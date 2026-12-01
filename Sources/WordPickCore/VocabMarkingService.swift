@@ -28,7 +28,8 @@ public struct VocabMarkingResult: Equatable, Sendable {
 }
 
 /// 只消费 OCR token 与同步 Lemmatizer，不依赖 Vision、View 或 ViewModel。
-public struct VocabMarkingService {
+/// 无状态且两个字段均 Sendable，因此可作为常量跨并发域共享。
+public struct VocabMarkingService: Sendable {
     public let vocabulary: VocabularyIndex
     public let lemmatizer: any Lemmatizer
 

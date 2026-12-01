@@ -14,7 +14,7 @@ enum AppDependencies {
 
     /// 组合顺序由 `RuleLemmatizer` 内置：来源映射 → 直接命中 → NLTagger → 规则候选。
     /// VocabularyIndex 加载失败时回退纯规则实现。
-    private static let lemmatizer: any Lemmatizer? = {
+    private static let lemmatizer: (any Lemmatizer)? = {
         guard let vocabulary else { return nil }
         let platform = NLTaggerLemmatizer(vocabulary: vocabulary)
         return RuleLemmatizer(vocabulary: vocabulary, platform: platform)

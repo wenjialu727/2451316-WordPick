@@ -10,11 +10,16 @@ public enum VocabResourceLoader {
     public static var moduleBundle: Bundle { Bundle.module }
     #endif
 
+    // SwiftPM 不同版本对 `.process` 目录的打包结构不一致；3c-2 App 端 Xcode Resources phase 的结构同样不可预知，
+    // 因此加载器必须对 bundle 内的子目录布局无假设，按下列顺序尝试第一个存在的候选。
     static func data(named name: String, extension fileExtension: String, bundle: Bundle) throws -> Data {
-        guard let url = bundle.url(forResource: name, withExtension: fileExtension, subdirectory: "Vocab") else {
-            throw VocabResourceError.missingResource("Vocab/\(name).\(fileExtension)")
+        let candidates: [String?] = ["Vocab", nil, "Resources/Vocab"]
+        for subdirectory in candidates {
+            if let url = bundle.url(forResource: name, withExtension: fileExtension, subdirectory: subdirectory) {
+                return try Data(contentsOf: url)
+            }
         }
-        return try Data(contentsOf: url)
+        throw VocabResourceError.missingResource("Vocab/\(name).\(fileExtension)")
     }
 }
 

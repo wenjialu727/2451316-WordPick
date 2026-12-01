@@ -22,7 +22,8 @@ struct NLTaggerLemmatizer: Lemmatizer {
         var token = fullRange.lowerBound
         while token < fullRange.upperBound {
             let result = tagger.tag(at: token, unit: .word, scheme: .lemma)
-            guard let tag = result.0, let tokenRange = result.1 else { break }
+            guard let tag = result.0 else { break }
+            let tokenRange = result.1
             let raw = tag.rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if !raw.isEmpty {
                 let candidate = VocabularyText.normalize(raw)

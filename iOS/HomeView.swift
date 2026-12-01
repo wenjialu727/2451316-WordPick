@@ -115,7 +115,6 @@ struct HomeView: View {
                 WordOverlayView(image: image, tokens: model.tokens)
                     .frame(maxHeight: 420)
                     .padding(.horizontal)
-                    .accessibilityIdentifier("wordOverlay")
             }
 
             HStack(spacing: 12) {

@@ -24,8 +24,11 @@ struct WordOverlayView: View {
                     )
                     let style = self.style(for: token.band)
                     Rectangle()
-                        .fill(style.fillColor, opacity: style.fillOpacity)
-                        .stroke(style.strokeColor, lineWidth: style.lineWidth)
+                        .fill(style.fillColor.opacity(style.fillOpacity))
+                        .overlay {
+                            Rectangle()
+                                .stroke(style.strokeColor, lineWidth: style.lineWidth)
+                        }
                         .frame(width: max(rect.width, 1), height: max(rect.height, 1))
                         .offset(x: rect.minX, y: rect.minY)
                         .accessibilityElement()

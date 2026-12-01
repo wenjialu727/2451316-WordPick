@@ -20,9 +20,9 @@ struct NLTaggerLemmatizer: Lemmatizer {
         tagger.setLanguage(.english, range: fullRange)
 
         var token = fullRange.lowerBound
-        while token < fullRange.upperBound,
-              let tag = tagger.tag(at: token, unit: .word, scheme: .lemma).0 {
-            let tokenRange = tagger.currentTokenRange(at: token, unit: .word)
+        while token < fullRange.upperBound {
+            let result = tagger.tag(at: token, unit: .word, scheme: .lemma)
+            guard let tag = result.0, let tokenRange = result.1 else { break }
             let raw = tag.rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if !raw.isEmpty {
                 let candidate = VocabularyText.normalize(raw)

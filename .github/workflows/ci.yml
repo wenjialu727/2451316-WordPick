@@ -59,7 +59,7 @@ jobs:
       - name: Stage 5b - Record full journey (single test)
         if: always()
         run: |
-          export UI_RECORDING=1
+          export TEST_RUNNER_UI_RECORDING=1
           UDID=$(xcrun simctl list devices available | grep -E '  iPhone' | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)
           echo "Simulator UDID: $UDID"
           xcrun simctl boot "$UDID" || true

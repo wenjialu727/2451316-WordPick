@@ -42,9 +42,24 @@ jobs:
       - name: Stage 4 - Build iOS app (simulator, no signing)
         run: xcodebuild -project WordPick.xcodeproj -scheme WordPick -destination 'generic/platform=iOS Simulator' -configuration Debug build CODE_SIGNING_ALLOWED=NO
 
-      # 阶段 5/6 — 模拟器 UI 测试（全程录屏，录制/测试/收尾在同一 step 内）
+      # 阶段 5/6 — 模拟器 UI 测试（9 例常规套件，不录屏）
       - name: Stage 5 - UI tests (simulator)
         run: |
+          UDID=$(xcrun simctl list devices available | grep -E '  iPhone' | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)
+          echo "Simulator UDID: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild -project WordPick.xcodeproj -scheme WordPick \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -resultBundlePath "$RUNNER_TEMP/ui.xcresult" \
+            -parallel-testing-enabled NO \
+            test CODE_SIGNING_ALLOWED=NO
+
+      # 阶段 5b/6 — 专用全旅程录屏（只跑 T10，视频干净；环境变量 UI_RECORDING=1 让其他用例 XCTSkip）
+      - name: Stage 5b - Record full journey (single test)
+        if: always()
+        run: |
+          export UI_RECORDING=1
           UDID=$(xcrun simctl list devices available | grep -E '  iPhone' | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)
           echo "Simulator UDID: $UDID"
           xcrun simctl boot "$UDID" || true
@@ -56,7 +71,8 @@ jobs:
           sleep 3
           xcodebuild -project WordPick.xcodeproj -scheme WordPick \
             -destination "platform=iOS Simulator,id=$UDID" \
-            -resultBundlePath "$RUNNER_TEMP/ui.xcresult" \
+            -resultBundlePath "$RUNNER_TEMP/ui-record.xcresult" \
+            -only-testing:WordPickUITests/WordPickUITests/testT10FullJourneyForRecording \
             -parallel-testing-enabled NO \
             test CODE_SIGNING_ALLOWED=NO
           TEST_EXIT=$?

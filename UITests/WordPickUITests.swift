@@ -464,6 +464,136 @@ final class WordPickUITests: XCTestCase {
         attachScreenshot(named: "t09-full-demo", of: app)
     }
 
+    // MARK: - T10 专用录屏（CamCard 风格：单用例 + UI_RECORDING 守卫，跳过常规套件）
+
+    /// CI UI_RECORDING=1 时才执行；本地直接 XCTSkip，避免重复跑一遍全流程。
+    /// 7 步每步 attach 命名截图 + sleep(1)，视频约 1-2 分钟，适合观众观看。
+    @MainActor
+    func testT10FullJourneyForRecording() throws {
+        guard ProcessInfo.processInfo.environment["UI_RECORDING"] == "1" else {
+            throw XCTSkip("recorded only in the dedicated CI step")
+        }
+        let bundle = Bundle(for: WordPickUITests.self)
+        guard let seedPath = bundle.path(forResource: "page-01", ofType: "png") else {
+            XCTFail("sample image page-01.png missing from UITests bundle")
+            return
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-seed-image", seedPath]
+        app.launch()
+
+        // step-01-recognized：种子图识别完成
+        let summary = app.staticTexts["recognitionSummary"]
+        guard summary.waitForExistence(timeout: 120) else {
+            fail("t10-01-recognized", "识别汇总未出现", app)
+            return
+        }
+        attachScreenshot("step-01-recognized", app); sleep(1)
+
+        // step-02-explained：选句 → 讲解卡片（离线降级）
+        let explainButton = app.buttons["explainButton"]
+        guard selectSentenceAndWaitForExplainButton(app: app, explainButton: explainButton) else {
+            fail("t10-02-select-failed", "选句后讲解按钮未出现", app)
+            return
+        }
+        explainButton.tap()
+        let card = app.staticTexts["explanationCard"]
+        guard card.waitForExistence(timeout: 20) else {
+            fail("t10-02-card-missing", "讲解卡片未出现", app)
+            return
+        }
+        attachScreenshot("step-02-explained", app); sleep(1)
+
+        dismissKeyboard(app)
+
+        // step-03-added：加入生词本
+        let addButton = app.buttons["addToWordBookButton"]
+        // 向上滚动让按钮可见
+        let target = addButton.isHittable ? addButton : card
+        scrollToHittable(target, in: app)
+        guard addButton.waitForExistence(timeout: 10), addButton.isHittable else {
+            fail("t10-03-add-missing", "加入生词本按钮不可点击", app)
+            return
+        }
+        addButton.tap()
+        let notice = app.staticTexts.matching(NSPredicate(format: "identifier == %@ OR label CONTAINS[c] %@", "addedCountNotice", "已加入")).firstMatch
+        guard notice.waitForExistence(timeout: 15) else {
+            fail("t10-03-notice-missing", "加入生词本提示未出现", app)
+            return
+        }
+        let n = Self.addedCount(from: notice.label)
+        guard n > 0 else {
+            fail("t10-03-empty-result", "加入生词数为 0，UI 树：\(app.debugDescription)", app)
+            return
+        }
+        attachScreenshot("step-03-added", app); sleep(1)
+
+        // step-04-wordbook：切 Tab，等新词行
+        app.tabBars.buttons["生词本"].tap()
+        let anyRow = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wordRow_")).firstMatch
+        guard anyRow.waitForExistence(timeout: 30) else {
+            fail("t10-04-row-missing", "生词本行未出现", app)
+            return
+        }
+        XCTAssertFalse(app.staticTexts["wordBookEmptyState"].exists, "加入后不应仍显示空态")
+        attachScreenshot("step-04-wordbook", app); sleep(1)
+
+        // step-05-review-front：切复习 Tab → 开始复习 → 出正面卡片
+        app.tabBars.buttons["复习"].tap()
+        let startButton = app.buttons["startReviewButton"]
+        guard startButton.waitForExistence(timeout: 20), startButton.isEnabled else {
+            fail("t10-05-start-missing", "开始复习按钮未出现或不可用", app)
+            return
+        }
+        startButton.tap()
+        let front = app.staticTexts["reviewCardFront"]
+        guard front.waitForExistence(timeout: 20) else {
+            fail("t10-05-front-missing", "复习正面卡片未出现", app)
+            return
+        }
+        let firstLemma = front.label
+        attachScreenshot("step-05-review-front", app); sleep(1)
+
+        // step-06-review-back：翻面
+        let revealButton = app.buttons["revealButton"]
+        guard revealButton.waitForExistence(timeout: 10) else {
+            fail("t10-06-reveal-missing", "翻面按钮未出现", app)
+            return
+        }
+        revealButton.tap()
+        guard app.staticTexts["reviewCardBack"].waitForExistence(timeout: 10) else {
+            fail("t10-06-back-missing", "翻面后释义面未出现", app)
+            return
+        }
+        attachScreenshot("step-06-review-back", app); sleep(1)
+
+        // step-07-rated：自评；任一完成（下一词正面变化 或 汇总）即成功
+        let knownButton = app.buttons["rateKnownButton"]
+        guard knownButton.waitForExistence(timeout: 10) else {
+            fail("t10-07-rate-missing", "自评按钮未出现", app)
+            return
+        }
+        knownButton.tap()
+
+        let advanced = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND label != %@", firstLemma),
+            object: app.staticTexts["reviewCardFront"]
+        )
+        let summaryExpectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true"),
+            object: app.staticTexts["reviewSummary"]
+        )
+        let summaryResult = XCTWaiter().wait(for: [summaryExpectation], timeout: 6)
+        let advancedResult = summaryResult == .completed
+            ? .completed
+            : XCTWaiter().wait(for: [advanced], timeout: 9)
+        guard summaryResult == .completed || advancedResult == .completed else {
+            fail("t10-07-not-progressed", "自评后既未换卡也未结束", app)
+            return
+        }
+        attachScreenshot("step-07-rated", app); sleep(1)
+    }
+
     // MARK: - T09 辅助
 
     /// 依次尝试前几个词框，直到 `explainButton` 出现（选句成功）。
@@ -525,6 +655,17 @@ final class WordPickUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// 键盘存在时尝试收起（先点 navigationBar，再试 Return 键）；永不断言键盘消失。
+    @MainActor
+    private func dismissKeyboard(_ app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists else { return }
+        let nav = app.navigationBars.firstMatch
+        if nav.exists { nav.tap() }
+        let ret = app.buttons["Return"]
+        if ret.waitForExistence(timeout: 1), ret.isHittable { ret.tap() }
     }
 
     // 截图采集：供 CI 导出 ui-screenshots artifact 做人工界面验收。

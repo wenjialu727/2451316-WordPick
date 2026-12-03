@@ -64,6 +64,13 @@ jobs:
           echo "Simulator UDID: $UDID"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
+          # 预热：先跑一遍 T10（不录制），把 CoreML/Vision 编译缓存与模拟器服务热起来；
+          # 冷启动首次识别的 CPU 占用会让 XCTest 的 UI 快照请求超时，第二遍明显更稳。
+          xcodebuild -project WordPick.xcodeproj -scheme WordPick \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:WordPickUITests/WordPickUITests/testT10FullJourneyForRecording \
+            -parallel-testing-enabled NO \
+            test CODE_SIGNING_ALLOWED=NO > /dev/null 2>&1 || true
           VIDEO="$RUNNER_TEMP/ui-session.mp4"
           xcrun simctl io "$UDID" recordVideo --codec=h264 "$VIDEO" &
           RECORD_PID=$!

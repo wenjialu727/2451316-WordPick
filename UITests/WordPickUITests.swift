@@ -485,9 +485,16 @@ final class WordPickUITests: XCTestCase {
         // step-00-launch：录制起点（模拟器上识别管线需数十秒，先给观众一个明确起点）
         attachScreenshot("step-00-launch", app); sleep(2)
 
+        // 识别期只靠截图做地标：XCUIScreen 截图不查询 UI 树，不会触发
+        // "Timed out while evaluating UI query"；每 10 秒一张，等管线跑完再进断言。
+        for index in 1...5 {
+            sleep(10)
+            attachScreenshot("step-00-recognizing-\(index)", app)
+        }
+
         // step-01-recognized：种子图识别完成
         let summary = app.staticTexts["recognitionSummary"]
-        guard summary.waitForExistence(timeout: 120) else {
+        guard summary.waitForExistence(timeout: 90) else {
             fail("t10-01-recognized", "识别汇总未出现", app)
             return
         }

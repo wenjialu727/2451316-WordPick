@@ -109,6 +109,24 @@ jobs:
           path: ${{ runner.temp }}/ui-session.mp4
           if-no-files-found: ignore
 
+      - name: Stage 6f - Export recorded journey screenshots
+        if: always()
+        run: |
+          XCR="$RUNNER_TEMP/ui-record.xcresult"
+          if [ -d "$XCR" ]; then
+            mkdir -p screenshots-record
+            xcrun xcresulttool export attachments --path "$XCR" --output-path screenshots-record 2>/dev/null || true
+            ls -la screenshots-record || true
+          fi
+
+      - name: Stage 6g - Upload recorded journey screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-record-screenshots
+          path: screenshots-record
+          if-no-files-found: ignore
+
       - name: Stage 6d - Summarize UI test failures
         if: failure()
         id: xcresult

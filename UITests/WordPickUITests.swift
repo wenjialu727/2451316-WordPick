@@ -467,7 +467,7 @@ final class WordPickUITests: XCTestCase {
     // MARK: - T10 专用录屏（CamCard 风格：单用例 + UI_RECORDING 守卫，跳过常规套件）
 
     /// CI UI_RECORDING=1 时才执行；本地直接 XCTSkip，避免重复跑一遍全流程。
-    /// 7 步每步 attach 命名截图 + sleep(1)，视频约 1-2 分钟，适合观众观看。
+    /// 起点 + 7 步，每步 attach 命名截图 + sleep(2)，视频约 1-2 分钟，适合观众观看。
     @MainActor
     func testT10FullJourneyForRecording() throws {
         guard ProcessInfo.processInfo.environment["UI_RECORDING"] == "1" else {
@@ -482,13 +482,16 @@ final class WordPickUITests: XCTestCase {
         app.launchArguments = ["--uitest-seed-image", seedPath]
         app.launch()
 
+        // step-00-launch：录制起点（模拟器上识别管线需数十秒，先给观众一个明确起点）
+        attachScreenshot("step-00-launch", app); sleep(2)
+
         // step-01-recognized：种子图识别完成
         let summary = app.staticTexts["recognitionSummary"]
         guard summary.waitForExistence(timeout: 120) else {
             fail("t10-01-recognized", "识别汇总未出现", app)
             return
         }
-        attachScreenshot("step-01-recognized", app); sleep(1)
+        attachScreenshot("step-01-recognized", app); sleep(2)
 
         // step-02-explained：选句 → 讲解卡片（离线降级）
         let explainButton = app.buttons["explainButton"]
@@ -502,47 +505,77 @@ final class WordPickUITests: XCTestCase {
             fail("t10-02-card-missing", "讲解卡片未出现", app)
             return
         }
-        attachScreenshot("step-02-explained", app); sleep(1)
+        attachScreenshot("step-02-explained", app); sleep(2)
 
         dismissKeyboard(app)
 
-        // step-03-added：加入生词本
+        // step-03-added：加入生词本；首句可能全是基础词，换句重试直到解析到 N > 0
         let addButton = app.buttons["addToWordBookButton"]
-        // 向上滚动让按钮可见
-        let target = addButton.isHittable ? addButton : card
-        scrollToHittable(target, in: app)
-        guard addButton.waitForExistence(timeout: 10), addButton.isHittable else {
-            fail("t10-03-add-missing", "加入生词本按钮不可点击", app)
+        var addedCount = 0
+        for index in 0..<6 where addedCount == 0 {
+            if index > 0 {
+                scrollToTop(app: app)
+                let box = app.descendants(matching: .any)
+                    .matching(identifier: "wordBox_\(index)")
+                    .firstMatch
+                guard box.waitForExistence(timeout: 5), box.isHittable else { continue }
+                box.tap()
+                guard explainButton.waitForExistence(timeout: 8), explainButton.isHittable else { continue }
+                explainButton.tap()
+                guard card.waitForExistence(timeout: 20) else { continue }
+                dismissKeyboard(app)
+            }
+            guard addButton.waitForExistence(timeout: 10) else { continue }
+            scrollToHittable(addButton, in: app)
+            guard addButton.isHittable else { continue }
+            addButton.tap()
+            let notice = app.staticTexts.matching(NSPredicate(format: "identifier == %@", "addedCountNotice")).firstMatch
+            if notice.waitForExistence(timeout: 10) {
+                addedCount = max(addedCount, Self.addedCount(from: notice.label))
+            }
+        }
+        guard addedCount > 0 else {
+            fail("t10-03-add-missing", "6 次换句尝试后仍未加入任何生词", app)
             return
         }
-        addButton.tap()
-        let notice = app.staticTexts.matching(NSPredicate(format: "identifier == %@ OR label CONTAINS[c] %@", "addedCountNotice", "已加入")).firstMatch
-        guard notice.waitForExistence(timeout: 15) else {
-            fail("t10-03-notice-missing", "加入生词本提示未出现", app)
-            return
-        }
-        let n = Self.addedCount(from: notice.label)
-        guard n > 0 else {
-            fail("t10-03-empty-result", "加入生词数为 0，UI 树：\(app.debugDescription)", app)
-            return
-        }
-        attachScreenshot("step-03-added", app); sleep(1)
+        attachScreenshot("step-03-added", app); sleep(2)
 
         // step-04-wordbook：切 Tab，等新词行
-        app.tabBars.buttons["生词本"].tap()
+        let wordBookTab = app.tabBars.buttons["生词本"]
+        guard wordBookTab.waitForExistence(timeout: 20), wordBookTab.isHittable else {
+            fail("t10-04-tab-missing", "生词本 Tab 不可点", app)
+            return
+        }
+        wordBookTab.tap()
         let anyRow = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wordRow_")).firstMatch
         guard anyRow.waitForExistence(timeout: 30) else {
             fail("t10-04-row-missing", "生词本行未出现", app)
             return
         }
-        XCTAssertFalse(app.staticTexts["wordBookEmptyState"].exists, "加入后不应仍显示空态")
-        attachScreenshot("step-04-wordbook", app); sleep(1)
+        guard !app.staticTexts["wordBookEmptyState"].exists else {
+            fail("t10-04-empty-state", "加入后仍显示生词本空态", app)
+            return
+        }
+        attachScreenshot("step-04-wordbook", app); sleep(2)
 
         // step-05-review-front：切复习 Tab → 开始复习 → 出正面卡片
-        app.tabBars.buttons["复习"].tap()
+        let reviewTab = app.tabBars.buttons["复习"]
+        guard reviewTab.waitForExistence(timeout: 20), reviewTab.isHittable else {
+            fail("t10-05-tab-missing", "复习 Tab 不可点", app)
+            return
+        }
+        reviewTab.tap()
         let startButton = app.buttons["startReviewButton"]
-        guard startButton.waitForExistence(timeout: 20), startButton.isEnabled else {
-            fail("t10-05-start-missing", "开始复习按钮未出现或不可用", app)
+        guard startButton.waitForExistence(timeout: 20) else {
+            fail("t10-05-start-missing", "开始复习按钮未出现", app)
+            return
+        }
+        let enabledExpectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isEnabled == true"),
+            object: startButton
+        )
+        guard XCTWaiter().wait(for: [enabledExpectation], timeout: 10) == .completed else {
+            fail("t10-05-start-disabled", "开始复习按钮不可用", app)
             return
         }
         startButton.tap()
@@ -552,7 +585,7 @@ final class WordPickUITests: XCTestCase {
             return
         }
         let firstLemma = front.label
-        attachScreenshot("step-05-review-front", app); sleep(1)
+        attachScreenshot("step-05-review-front", app); sleep(2)
 
         // step-06-review-back：翻面
         let revealButton = app.buttons["revealButton"]
@@ -565,7 +598,7 @@ final class WordPickUITests: XCTestCase {
             fail("t10-06-back-missing", "翻面后释义面未出现", app)
             return
         }
-        attachScreenshot("step-06-review-back", app); sleep(1)
+        attachScreenshot("step-06-review-back", app); sleep(2)
 
         // step-07-rated：自评；任一完成（下一词正面变化 或 汇总）即成功
         let knownButton = app.buttons["rateKnownButton"]
@@ -591,7 +624,7 @@ final class WordPickUITests: XCTestCase {
             fail("t10-07-not-progressed", "自评后既未换卡也未结束", app)
             return
         }
-        attachScreenshot("step-07-rated", app); sleep(1)
+        attachScreenshot("step-07-rated", app); sleep(2)
     }
 
     // MARK: - T09 辅助
